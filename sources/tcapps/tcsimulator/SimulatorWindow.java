@@ -319,13 +319,6 @@ public class SimulatorWindow extends JFrame implements WorldCanvas.Listener, Sim
 		tasks.setAccelerator (KeyStroke.getKeyStroke (KeyEvent.VK_T, mask));
 		mexec.add (tasks);
 		mexec.addSeparator ();
-		JMenuItem	clear = new JMenuItem ("Clear robot paths");
-		clear.addActionListener (new java.awt.event.ActionListener ()
-		{
-			public void actionPerformed (ActionEvent e)		{ clearPaths (); }
-		});
-		mexec.add (clear);
-		mexec.addSeparator ();
 		mexec.add (item ("Terminate", KeyEvent.VK_F5, KeyEvent.SHIFT_DOWN_MASK, new Runnable () { public void run () { terminate (); } }));
 		mb.add (mexec);
 
@@ -354,6 +347,12 @@ public class SimulatorWindow extends JFrame implements WorldCanvas.Listener, Sim
 				canvas.repaint ();
 			}
 		}));
+		JMenuItem	clear = new JMenuItem ("Clear robot paths");
+		clear.addActionListener (new java.awt.event.ActionListener ()
+		{
+			public void actionPerformed (ActionEvent e)		{ clearPaths (); }
+		});
+		mview.add (clear);
 		mview.addSeparator ();
 		mview.add (view3d.menuItem (mask));
 		mb.add (mview);
