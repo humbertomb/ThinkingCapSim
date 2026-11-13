@@ -8,4 +8,6 @@ package tcrob.umu.soccer.linda;
 public class SoccerTuple 
 {
 	static public final String 		REFEREE		= "REFEREE";
+	/** What the robots of a team tell each other (see {@link ItemCoordination}). */
+	static public final String 		COORDINATION	= "COORDINATION";
 }

@@ -117,6 +117,26 @@
               "method": "notify_lps"
             }
           ]
+        },
+        {
+          "name": "Coordination",
+          "properties": {
+            "CLASS": "tcrob.umu.soccer.SoccerCoordination",
+            "EXTIME": "1000",
+            "GFX": "false",
+            "MODE": "shared",
+            "PASSIVE": "false",
+            "POLLED": "true",
+            "QUEUED": "false",
+            "TYPE": "Planner"
+          },
+          "events": [
+            {
+              "symbol": "COORDINATION",
+              "itemClass": "tcrob.umu.soccer.linda.ItemCoordination",
+              "method": "notify_coordination"
+            }
+          ]
         }
       ],
       "virtualRobot": {
@@ -253,6 +273,26 @@
               "symbol": "LPS",
               "itemClass": "tc.shared.linda.ItemLPS",
               "method": "notify_lps"
+            }
+          ]
+        },
+        {
+          "name": "Coordination",
+          "properties": {
+            "CLASS": "tcrob.umu.soccer.SoccerCoordination",
+            "EXTIME": "1000",
+            "GFX": "false",
+            "MODE": "shared",
+            "PASSIVE": "false",
+            "POLLED": "true",
+            "QUEUED": "false",
+            "TYPE": "Planner"
+          },
+          "events": [
+            {
+              "symbol": "COORDINATION",
+              "itemClass": "tcrob.umu.soccer.linda.ItemCoordination",
+              "method": "notify_coordination"
             }
           ]
         }
@@ -393,6 +433,26 @@
               "method": "notify_lps"
             }
           ]
+        },
+        {
+          "name": "Coordination",
+          "properties": {
+            "CLASS": "tcrob.umu.soccer.SoccerCoordination",
+            "EXTIME": "1000",
+            "GFX": "false",
+            "MODE": "shared",
+            "PASSIVE": "false",
+            "POLLED": "true",
+            "QUEUED": "false",
+            "TYPE": "Planner"
+          },
+          "events": [
+            {
+              "symbol": "COORDINATION",
+              "itemClass": "tcrob.umu.soccer.linda.ItemCoordination",
+              "method": "notify_coordination"
+            }
+          ]
         }
       ],
       "virtualRobot": {
@@ -529,6 +589,26 @@
               "symbol": "LPS",
               "itemClass": "tc.shared.linda.ItemLPS",
               "method": "notify_lps"
+            }
+          ]
+        },
+        {
+          "name": "Coordination",
+          "properties": {
+            "CLASS": "tcrob.umu.soccer.SoccerCoordination",
+            "EXTIME": "1000",
+            "GFX": "false",
+            "MODE": "shared",
+            "PASSIVE": "false",
+            "POLLED": "true",
+            "QUEUED": "false",
+            "TYPE": "Planner"
+          },
+          "events": [
+            {
+              "symbol": "COORDINATION",
+              "itemClass": "tcrob.umu.soccer.linda.ItemCoordination",
+              "method": "notify_coordination"
             }
           ]
         }
@@ -669,6 +749,26 @@
               "method": "notify_lps"
             }
           ]
+        },
+        {
+          "name": "Coordination",
+          "properties": {
+            "CLASS": "tcrob.umu.soccer.SoccerCoordination",
+            "EXTIME": "1000",
+            "GFX": "false",
+            "MODE": "shared",
+            "PASSIVE": "false",
+            "POLLED": "true",
+            "QUEUED": "false",
+            "TYPE": "Planner"
+          },
+          "events": [
+            {
+              "symbol": "COORDINATION",
+              "itemClass": "tcrob.umu.soccer.linda.ItemCoordination",
+              "method": "notify_coordination"
+            }
+          ]
         }
       ],
       "virtualRobot": {
@@ -805,6 +905,26 @@
               "symbol": "LPS",
               "itemClass": "tc.shared.linda.ItemLPS",
               "method": "notify_lps"
+            }
+          ]
+        },
+        {
+          "name": "Coordination",
+          "properties": {
+            "CLASS": "tcrob.umu.soccer.SoccerCoordination",
+            "EXTIME": "1000",
+            "GFX": "false",
+            "MODE": "shared",
+            "PASSIVE": "false",
+            "POLLED": "true",
+            "QUEUED": "false",
+            "TYPE": "Planner"
+          },
+          "events": [
+            {
+              "symbol": "COORDINATION",
+              "itemClass": "tcrob.umu.soccer.linda.ItemCoordination",
+              "method": "notify_coordination"
             }
           ]
         }
@@ -945,6 +1065,26 @@
               "method": "notify_lps"
             }
           ]
+        },
+        {
+          "name": "Coordination",
+          "properties": {
+            "CLASS": "tcrob.umu.soccer.SoccerCoordination",
+            "EXTIME": "1000",
+            "GFX": "false",
+            "MODE": "shared",
+            "PASSIVE": "false",
+            "POLLED": "true",
+            "QUEUED": "false",
+            "TYPE": "Planner"
+          },
+          "events": [
+            {
+              "symbol": "COORDINATION",
+              "itemClass": "tcrob.umu.soccer.linda.ItemCoordination",
+              "method": "notify_coordination"
+            }
+          ]
         }
       ],
       "virtualRobot": {
@@ -1081,6 +1221,26 @@
               "symbol": "LPS",
               "itemClass": "tc.shared.linda.ItemLPS",
               "method": "notify_lps"
+            }
+          ]
+        },
+        {
+          "name": "Coordination",
+          "properties": {
+            "CLASS": "tcrob.umu.soccer.SoccerCoordination",
+            "EXTIME": "1000",
+            "GFX": "false",
+            "MODE": "shared",
+            "PASSIVE": "false",
+            "POLLED": "true",
+            "QUEUED": "false",
+            "TYPE": "Planner"
+          },
+          "events": [
+            {
+              "symbol": "COORDINATION",
+              "itemClass": "tcrob.umu.soccer.linda.ItemCoordination",
+              "method": "notify_coordination"
             }
           ]
         }

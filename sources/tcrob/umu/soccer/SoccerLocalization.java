@@ -9,6 +9,8 @@ import tc.runtime.thread.ModuleConfig;
 import tc.shared.linda.ItemConfig;
 import tc.shared.linda.ItemLPS;
 import tc.shared.linda.ItemNavigation;
+import tcrob.umu.soccer.linda.ItemCoordination;
+import tcrob.umu.soccer.linda.SoccerTuple;
 import tc.shared.linda.Linda;
 import tc.shared.linda.Tuple;
 import tcrob.umu.soccer.gm.*;
@@ -177,6 +179,10 @@ public class SoccerLocalization extends Navigation
 	// Linda data structures
 	protected Tuple					ntuple;
 	protected ItemNavigation		nitem;
+	protected long					csent;			// when the robot last told its team what it knows (COORDINATION) [ms]
+
+	/** How often the robot tells its team where it is and where it sees the ball [ms]. */
+	static public final long		COORD_PERIOD	= 1000;
 
 	// Additional local variables
 	protected boolean				initialised		= false;
@@ -273,7 +279,45 @@ public class SoccerLocalization extends Navigation
 		// where the robot is, to the rest of the architecture
 		nitem.set (pos, (item.timestamp != null) ? item.timestamp.longValue () : System.currentTimeMillis ());
 		linda.write (ntuple);
+
+		// and, every so often, to the rest of its team
+		long		now = System.currentTimeMillis ();
+
+		if ((now - csent) >= COORD_PERIOD)
+		{
+			csent	= now;
+			coordinate (item.lps);
+		}
 	}	
+
+	/**
+	 * Tells the team (COORDINATION) who the robot is, where it is and how sure it
+	 * is of it, and where it sees the ball and how well anchored the ball is,
+	 * all of it in the world. The ball of the LPS is seen from the robot, so it
+	 * is put where the robot believes it is. A new item every time: the one
+	 * written goes on to the other robots and is not to change under them.
+	 */
+	protected void coordinate (tc.shared.lps.LPS lps)
+	{
+		ItemCoordination	c = new ItemCoordination ();
+		tc.shared.lps.lpo.LPO	ball = (lps != null) ? lps.find ("Ball") : null;
+		double				sx = 0.0, sy = 0.0;
+
+		if ((pos.uncert != null) && (pos.uncert.length >= 2) && (pos.uncert[0].length >= 1) && (pos.uncert[1].length >= 2))
+		{
+			sx	= Math.sqrt (Math.max (0.0, pos.uncert[0][0]));
+			sy	= Math.sqrt (Math.max (0.0, pos.uncert[1][1]));
+		}
+
+		c.setRobot (getConfig ().robot (), red ? SoccerTeam.RED : SoccerTeam.BLUE);
+		c.setPosition (pos.x (), pos.y (), sx, sy);
+		if (ball != null)
+			c.setBall (pos.x () + ball.rho () * Math.cos (pos.alpha + ball.theta ()),
+					   pos.y () + ball.rho () * Math.sin (pos.alpha + ball.theta ()),
+					   ball.anchor ());
+		c.set (System.currentTimeMillis ());
+		linda.write (new Tuple (SoccerTuple.COORDINATION, c));
+	}
 
 	/**
 	 * The position of the robot from the estimate of the method (mm, rad, in the
