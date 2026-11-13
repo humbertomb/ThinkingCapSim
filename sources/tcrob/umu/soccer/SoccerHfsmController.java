@@ -151,7 +151,7 @@ public class SoccerHfsmController extends HFSMController
 		if ((item == null) || (chaos == null))		return;
 
 		chaos.role (item.role);
-		chaos.rolePos (item.x, item.y);
+		chaos.rolePos (item.x, item.y, item.positioned);
 	}
 
 	public void notify_navigation (String space, ItemNavigation item)

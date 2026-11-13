@@ -26,6 +26,7 @@ public class ItemRole extends Item implements Serializable
 	public PlayerRole				role	= PlayerRole.ATTACKER;
 	public double					x;							// where the robot is to be to play it, in the world [m]
 	public double					y;
+	public boolean					positioned	= true;			// whether the part has a position at all (the attacker goes for the ball, and has none)
 
 	// Constructors
 	public ItemRole ()
@@ -38,6 +39,13 @@ public class ItemRole extends Item implements Serializable
 		set (role, x, y, timestamp);
 	}
 
+	/** A part with no position of its own (the attacker). */
+	public ItemRole (PlayerRole role, long timestamp)
+	{
+		set (role, 0.0, 0.0, timestamp);
+		positioned	= false;
+	}
+
 	// Instance methods
 	/** The part to play, and where the robot is to be to play it (in the world, m). */
 	public void set (PlayerRole role, double x, double y, long timestamp)
@@ -45,11 +53,12 @@ public class ItemRole extends Item implements Serializable
 		this.role	= (role != null) ? role : PlayerRole.ATTACKER;
 		this.x		= x;
 		this.y		= y;
+		positioned	= true;
 		set (timestamp);
 	}
 
 	public String toString ()
 	{
-		return "ROLE [" + role + "] at (" + String.format (java.util.Locale.ROOT, "%.2f, %.2f", x, y) + ")";
+		return "ROLE [" + role + "]" + (positioned ? " at (" + String.format (java.util.Locale.ROOT, "%.2f, %.2f", x, y) + ")" : "");
 	}
 }

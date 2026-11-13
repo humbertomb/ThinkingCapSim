@@ -196,7 +196,8 @@ public class LuaHelp
 					+ "<span class=\"mono\">ROLE_SUPPORTER</span>, <span class=\"mono\">ROLE_DEFENDER</span>, as the coordination "
 					+ "of the robot says it. ROLE_ATTACKER until it says otherwise." },
 		{ "getRolePos", "", "Where the part this robot plays has it be: <span class=\"mono\">x</span> and <span class=\"mono\">y</span> "
-					+ "in mm, in the field, as the coordination of the robot says it." },
+					+ "in mm, in the field, as the coordination of the robot says it; <span class=\"mono\">valid</span> is false when "
+					+ "the part has no position (the attacker, which goes for the ball)." },
 		{ "bookBall", "", "Asks the team for the ball, and says whether it was given." },
 		{ "haveBookedBall", "", "Whether this robot has the ball booked." },
 		{ "releaseBookedBall", "", "Gives the ball back to the team." },

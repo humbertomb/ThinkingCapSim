@@ -268,7 +268,16 @@ public class Chaos implements LuaBridge
 	public void role (tcrob.umu.soccer.linda.ItemRole.PlayerRole r)	{ role = (r != null) ? r : tcrob.umu.soccer.linda.ItemRole.PlayerRole.ATTACKER; }
 	public tcrob.umu.soccer.linda.ItemRole.PlayerRole role ()	{ return role; }
 	/** Where the part it plays has the robot be (in the world, m), which the scripts read with chaos.getRolePos (in the field of its team). */
-	public void rolePos (double x, double y)						{ synchronized (rolepos) { rolepos.set (tcrob.umu.soccer.SoccerTeam.field (new Position (x, y, 0.0), red)); } }
+	public void rolePos (double x, double y)						{ rolePos (x, y, true); }
+	/** The same, saying whether the part has a position at all (the attacker has none: it goes for the ball). */
+	public void rolePos (double x, double y, boolean valid)
+	{
+		synchronized (rolepos)
+		{
+			rolepos.set (tcrob.umu.soccer.SoccerTeam.field (new Position (x, y, 0.0), red));
+			rolepos.valid	= valid;
+		}
+	}
 
 	/*
 	 * What the scripts asked for, the three velocities of the control action, in what
@@ -707,6 +716,7 @@ public class Chaos implements LuaBridge
 				{
 					t.set ("x", Double.valueOf (rolepos.x () * MM));
 					t.set ("y", Double.valueOf (rolepos.y () * MM));
+					t.set ("valid", Boolean.valueOf (rolepos.valid));
 				}
 				return t;
 			}

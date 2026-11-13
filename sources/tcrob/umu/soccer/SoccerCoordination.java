@@ -28,8 +28,17 @@ import tcrob.umu.soccer.linda.SoccerTuple;
  * ({@link tcrob.umu.soccer.gui.SoccerCoordinationWindow}).
  *
  * It also tells the controller of the robot, as often, the part it is to play
- * in the team and where it is to be to play it (ROLE, {@link ItemRole}): for
- * now always ATTACKER, at the centre of the field.
+ * in the team and where it is to be to play it (ROLE, {@link ItemRole}),
+ * which it takes from the assignment of the parts of the whole team that it
+ * works out from what they all say ({@link SoccerRoles}). The goalkeepers
+ * (KEEPERS, "BLUE-4, RED-4" when nothing is said, as for the referee) take
+ * no part in it, and a goalkeeper is told none. Nothing is told before the
+ * robot itself has said where it is.
+ *
+ * Settings:
+ * <pre>
+ *   KEEPERS     the goalkeepers, by name
+ * </pre>
  */
 public class SoccerCoordination extends Planner
 {
@@ -43,9 +52,21 @@ public class SoccerCoordination extends Planner
 	protected double				ballAnchor;				// and how well anchored [0..1]
 	protected boolean				red;					// whether it plays in the RED team
 	protected long					csent;					// when the robot last told its team [ms]
-	protected ItemRole.PlayerRole	role	= ItemRole.PlayerRole.ATTACKER;		// the part the robot is to play
-	protected double				rolex, roley;			// and where it is to be to play it, in the world [m] (for now the centre of the field)
-	protected long					rsent;					// when the controller was last told it [ms]
+	protected long					rsent;					// when the controller was last told its part [ms]
+
+	// What the team says, and the parts worked out of it
+	protected java.util.Map<String, ItemCoordination>	said	= new java.util.TreeMap<String, ItemCoordination> ();	// the last each robot said, by name
+	protected java.util.Map<String, Long>				heard	= new java.util.HashMap<String, Long> ();				// and when [ms]
+	protected java.util.Set<String>		keepers	= new java.util.HashSet<String> ();
+	protected double[]					ball;				// the last ball the team believed in (world, m), null: none yet
+	protected long						ballAt;				// and when [ms]
+
+	/** What a robot said longer ago than this is not counted [ms]. */
+	static public final long		STALE_MS		= 3000;
+	/** How long the team goes on believing in a ball no one sees [ms]. */
+	static public final long		BALL_MS			= 5000;
+	/** The goalkeepers when nothing is said. */
+	static public final String		KEEPERS			= "BLUE-4, RED-4";
 
 	// Local graphics
 	protected volatile tcrob.umu.soccer.gui.SoccerCoordinationWindow	win;
@@ -60,6 +81,11 @@ public class SoccerCoordination extends Planner
 	protected void initialise (ModuleConfig cfg)
 	{
 		super.initialise (cfg);
+
+		String		k = cfg.get ("KEEPERS");
+
+		for (String n : ((k != null) && (k.trim ().length () > 0) ? k : KEEPERS).split ("[,;\\s]+"))
+			if (n.length () > 0)		keepers.add (n);
 	}
 
 	public void step (long ctime)
@@ -69,7 +95,7 @@ public class SoccerCoordination extends Planner
 		if ((now - rsent) >= ROLE_PERIOD)
 		{
 			rsent	= now;
-			linda.write (new Tuple (SoccerTuple.ROLE, new ItemRole (role, rolex, roley, now)));
+			roles (now);
 		}
 		if ((now - csent) < COORD_PERIOD)			return;
 		if (coordinate ())							csent = now;
@@ -172,8 +198,55 @@ public class SoccerCoordination extends Planner
 	/** What a robot of the team says. */
 	public void notify_coordination (String space, ItemCoordination item)
 	{
-		if (item == null)		return;
+		if ((item == null) || (item.robot == null))		return;
 
+		synchronized (said)
+		{
+			said.put (item.robot, item);
+			heard.put (item.robot, Long.valueOf (System.currentTimeMillis ()));
+		}
 		if (win != null)						win.update (item);
+	}
+
+	/**
+	 * The parts of the team, out of what its players said lately: the ball the
+	 * team believes in (the last one for a while when no one sees it, the
+	 * centre of the field when there has been none), and the field players
+	 * (the goalkeepers left out) given their parts. The robot itself is told
+	 * its own (ROLE), unless it is a goalkeeper or it has not said where it is
+	 * yet; the window is told all of them.
+	 */
+	protected void roles (long now)
+	{
+		java.util.List<ItemCoordination>	fresh = new java.util.ArrayList<ItemCoordination> ();
+		java.util.List<ItemCoordination>	players = new java.util.ArrayList<ItemCoordination> ();
+		java.util.Map<String, SoccerRoles.Assignment>	parts;
+		ItemCoordination	seen;
+		String				me = getConfig ().robot ();
+
+		synchronized (said)
+		{
+			for (ItemCoordination c : said.values ())
+			{
+				Long	t = heard.get (c.robot);
+				if ((t != null) && ((now - t.longValue ()) <= STALE_MS))		fresh.add (c);
+			}
+		}
+		for (ItemCoordination c : fresh)
+			if (!keepers.contains (c.robot))		players.add (c);
+
+		seen	= SoccerRoles.bestBall (fresh);
+		if (seen != null)							{ ball = new double[] { seen.ballx, seen.bally };	ballAt = now; }
+		else if ((ball != null) && ((now - ballAt) > BALL_MS))		ball = null;
+
+		double[]	b = (ball != null) ? ball : new double[] { 0.0, 0.0 };
+
+		parts	= SoccerRoles.assign (players, b[0], b[1], red);
+		if (win != null)							win.roles (parts, (seen != null) ? seen.robot : null);
+
+		SoccerRoles.Assignment	mine = parts.get (me);
+		if (mine == null)							return;		// a goalkeeper, or it has not said where it is yet
+		linda.write (new Tuple (SoccerTuple.ROLE, mine.positioned ? new ItemRole (mine.role, mine.x, mine.y, now)
+																	: new ItemRole (mine.role, now)));
 	}
 }
