@@ -132,6 +132,16 @@
           },
           "events": [
             {
+              "symbol": "LPS",
+              "itemClass": "tc.shared.linda.ItemLPS",
+              "method": "notify_lps"
+            },
+            {
+              "symbol": "NAVIGATION",
+              "itemClass": "tc.shared.linda.ItemNavigation",
+              "method": "notify_navigation"
+            },
+            {
               "symbol": "COORDINATION",
               "itemClass": "tcrob.umu.soccer.linda.ItemCoordination",
               "method": "notify_coordination"
@@ -289,6 +299,16 @@
             "TYPE": "Planner"
           },
           "events": [
+            {
+              "symbol": "LPS",
+              "itemClass": "tc.shared.linda.ItemLPS",
+              "method": "notify_lps"
+            },
+            {
+              "symbol": "NAVIGATION",
+              "itemClass": "tc.shared.linda.ItemNavigation",
+              "method": "notify_navigation"
+            },
             {
               "symbol": "COORDINATION",
               "itemClass": "tcrob.umu.soccer.linda.ItemCoordination",
@@ -448,6 +468,16 @@
           },
           "events": [
             {
+              "symbol": "LPS",
+              "itemClass": "tc.shared.linda.ItemLPS",
+              "method": "notify_lps"
+            },
+            {
+              "symbol": "NAVIGATION",
+              "itemClass": "tc.shared.linda.ItemNavigation",
+              "method": "notify_navigation"
+            },
+            {
               "symbol": "COORDINATION",
               "itemClass": "tcrob.umu.soccer.linda.ItemCoordination",
               "method": "notify_coordination"
@@ -605,6 +635,16 @@
             "TYPE": "Planner"
           },
           "events": [
+            {
+              "symbol": "LPS",
+              "itemClass": "tc.shared.linda.ItemLPS",
+              "method": "notify_lps"
+            },
+            {
+              "symbol": "NAVIGATION",
+              "itemClass": "tc.shared.linda.ItemNavigation",
+              "method": "notify_navigation"
+            },
             {
               "symbol": "COORDINATION",
               "itemClass": "tcrob.umu.soccer.linda.ItemCoordination",
@@ -764,6 +804,16 @@
           },
           "events": [
             {
+              "symbol": "LPS",
+              "itemClass": "tc.shared.linda.ItemLPS",
+              "method": "notify_lps"
+            },
+            {
+              "symbol": "NAVIGATION",
+              "itemClass": "tc.shared.linda.ItemNavigation",
+              "method": "notify_navigation"
+            },
+            {
               "symbol": "COORDINATION",
               "itemClass": "tcrob.umu.soccer.linda.ItemCoordination",
               "method": "notify_coordination"
@@ -921,6 +971,16 @@
             "TYPE": "Planner"
           },
           "events": [
+            {
+              "symbol": "LPS",
+              "itemClass": "tc.shared.linda.ItemLPS",
+              "method": "notify_lps"
+            },
+            {
+              "symbol": "NAVIGATION",
+              "itemClass": "tc.shared.linda.ItemNavigation",
+              "method": "notify_navigation"
+            },
             {
               "symbol": "COORDINATION",
               "itemClass": "tcrob.umu.soccer.linda.ItemCoordination",
@@ -1080,6 +1140,16 @@
           },
           "events": [
             {
+              "symbol": "LPS",
+              "itemClass": "tc.shared.linda.ItemLPS",
+              "method": "notify_lps"
+            },
+            {
+              "symbol": "NAVIGATION",
+              "itemClass": "tc.shared.linda.ItemNavigation",
+              "method": "notify_navigation"
+            },
+            {
               "symbol": "COORDINATION",
               "itemClass": "tcrob.umu.soccer.linda.ItemCoordination",
               "method": "notify_coordination"
@@ -1237,6 +1307,16 @@
             "TYPE": "Planner"
           },
           "events": [
+            {
+              "symbol": "LPS",
+              "itemClass": "tc.shared.linda.ItemLPS",
+              "method": "notify_lps"
+            },
+            {
+              "symbol": "NAVIGATION",
+              "itemClass": "tc.shared.linda.ItemNavigation",
+              "method": "notify_navigation"
+            },
             {
               "symbol": "COORDINATION",
               "itemClass": "tcrob.umu.soccer.linda.ItemCoordination",
