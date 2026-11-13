@@ -23,8 +23,9 @@ import tcrob.umu.soccer.linda.SoccerTuple;
  * (NAVIGATION) and where the ball is in the LPS (LPS), which it is to be
  * registered for, as it is to COORDINATION.
  *
- * And it is told what each robot of the team says (its own included): for
- * now it only says what it is told.
+ * And it is told what each robot of the team says (its own included): it
+ * says it and, with local graphics, draws it on the field
+ * ({@link tcrob.umu.soccer.gui.SoccerCoordinationWindow}).
  *
  * It also tells the controller of the robot, as often, the part it is to play
  * in the team and where it is to be to play it (ROLE, {@link ItemRole}): for
@@ -45,6 +46,9 @@ public class SoccerCoordination extends Planner
 	protected ItemRole.PlayerRole	role	= ItemRole.PlayerRole.ATTACKER;		// the part the robot is to play
 	protected double				rolex, roley;			// and where it is to be to play it, in the world [m] (for now the centre of the field)
 	protected long					rsent;					// when the controller was last told it [ms]
+
+	// Local graphics
+	protected volatile tcrob.umu.soccer.gui.SoccerCoordinationWindow	win;
 
 	// Constructors
 	public SoccerCoordination (ModuleConfig cfg, Linda linda)
@@ -136,6 +140,33 @@ public class SoccerCoordination extends Planner
 		super.notify_config (space, item);
 
 		red		= SoccerTeam.red (item.props_robot);		// the team it says it plays in
+
+		// with local graphics, the window of the team
+		if (win != null)						win.team (red);
+		else if (localgfx)						open_gfx ();
+	}
+
+	/** The window of what the team says. */
+	protected void open_gfx ()
+	{
+		javax.swing.SwingUtilities.invokeLater (new Runnable ()
+		{
+			public void run ()
+			{
+				if (win != null)		return;
+
+				win = new tcrob.umu.soccer.gui.SoccerCoordinationWindow (hostFrame (), "Soccer Coordination [" + getConfig ().robot () + "]",
+																		  getConfig ().robot (), red);
+				win.setVisible (true);
+			}
+		});
+	}
+
+	/** The window goes away with the module. */
+	protected void close_gfx ()
+	{
+		dispose_window (win);
+		win		= null;
 	}
 
 	/** What a robot of the team says. */
@@ -144,5 +175,6 @@ public class SoccerCoordination extends Planner
 		if (item == null)		return;
 
 		System.out.println ("  [Coord " + getConfig ().robot () + "] <= " + item);
+		if (win != null)						win.update (item);
 	}
 }
