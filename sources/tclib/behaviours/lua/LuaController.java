@@ -177,9 +177,20 @@ public class LuaController extends Controller
 
 		c_dump.close ();
 
-		if (name == null)						return;
+		// no program (none named, or a blank name) is said and is no reason to stop:
+		// the module runs, commanding the robot to stand still, and its windows are there
+		if ((name == null) || (name.trim ().length () == 0))
+		{
+			file		= null;
+			program		= null;
+			problem		= null;
+			System.out.println ("  [LUA] No program (PRG) for the controller: nothing to run");
+			if (localgfx)						open_gfx ();
+			if (dump)							c_dump.open (c_labels);
+			return;
+		}
 
-		file	= new File (name);
+		file	= new File (name.trim ());
 		if (behs != null)						behaviours (behs);
 		if (lpos != null)						chaos.lpoNames (lpos.split ("[,;\\s]+"));
 
@@ -210,9 +221,8 @@ public class LuaController extends Controller
 	/** The plot of the control action and the monitor of the program. */
 	protected void open_gfx ()
 	{
-		if (file == null)						return;
 		openMotionPlot (c_plot, c_labels);
-		if (monitor != null)					return;
+		if ((file == null) || (monitor != null))		return;		// no program, nothing to watch
 		monitor	= tclib.behaviours.lua.gui.LuaMonitorWindow.open (lua, chaos, file, getConfig ().robot (),
 																  new tclib.behaviours.lua.gui.LuaMonitorWindow.Reload ()
 		{

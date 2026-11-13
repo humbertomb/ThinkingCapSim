@@ -84,9 +84,9 @@ public class IasfLuaController extends Controller
 		String			name = cfg.get ("PRG");
 		String			wrong = null;
 
-		if (name != null)
+		if ((name != null) && (name.trim ().length () > 0))		// a blank name is no program either
 		{
-			file	= new File (name);
+			file	= new File (name.trim ());
 			try
 			{
 				program	= lua.loadFile (file);
