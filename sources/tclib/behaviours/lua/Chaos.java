@@ -79,6 +79,14 @@ public class Chaos implements LuaBridge
 	static public final ItemReferee.GameStates[]	STATES	= ItemReferee.GameStates.values ();
 	static public final String		REFEREE_	= "REFEREE_";
 
+	/**
+	 * The parts a robot can play in its team (chaos.getRole, chaos.setRole), as
+	 * constants of the table: ROLE_ATTACKER, ROLE_SUPPORTER and ROLE_DEFENDER,
+	 * each worth its place in {@link tcrob.umu.soccer.linda.ItemRole.PlayerRole}.
+	 */
+	static public final tcrob.umu.soccer.linda.ItemRole.PlayerRole[]	ROLES	= tcrob.umu.soccer.linda.ItemRole.PlayerRole.values ();
+	static public final String		ROLE_		= "ROLE_";
+
 	// What the robot knows
 	protected LPS					lps;
 	protected String[]				lpos		= LPOS;
@@ -86,7 +94,7 @@ public class Chaos implements LuaBridge
 	protected Position				desired		= new Position ();		// where it has been told to go
 	protected Position				start		= new Position ();		// where it starts (m, rad): its position at a kick-off
 	protected Position				ballvel		= new Position ();		// how fast the ball goes (m/s)
-	protected String				role		= "player";
+	protected volatile tcrob.umu.soccer.linda.ItemRole.PlayerRole	role	= tcrob.umu.soccer.linda.ItemRole.PlayerRole.ATTACKER;	// the part it plays
 	protected volatile ItemReferee	referee;							// the last thing the referee said, null while nothing
 	protected volatile ItemReferee.GameStates	gstate;					// the state of the game for this robot (null: the one the referee last said)
 
@@ -186,6 +194,8 @@ public class Chaos implements LuaBridge
 			table.set (SCANS[i].name (), Double.valueOf (i));
 		for (int i = 0; i < STATES.length; i++)					// and the states of the game: REFEREE_PLAYING and so on
 			table.set (REFEREE_ + STATES[i].name (), Double.valueOf (i));
+		for (int i = 0; i < ROLES.length; i++)					// and the parts a robot plays: ROLE_ATTACKER and so on
+			table.set (ROLE_ + ROLES[i].name (), Double.valueOf (i));
 	}
 
 	/** What the constant of an object of the LPS is called: Net1 is NET1_LPO. */
@@ -253,7 +263,9 @@ public class Chaos implements LuaBridge
 	public Position pose ()										{ return pose; }
 
 	public void ballVelocity (double vx, double vy)				{ ballvel.set (vx, vy); }
-	public void role (String r)									{ role = r; }
+	/** The part the robot plays in its team (ATTACKER when none is said). */
+	public void role (tcrob.umu.soccer.linda.ItemRole.PlayerRole r)	{ role = (r != null) ? r : tcrob.umu.soccer.linda.ItemRole.PlayerRole.ATTACKER; }
+	public tcrob.umu.soccer.linda.ItemRole.PlayerRole role ()	{ return role; }
 
 	/*
 	 * What the scripts asked for, the three velocities of the control action, in what
@@ -675,14 +687,39 @@ public class Chaos implements LuaBridge
 
 		/* ---- the team ---- */
 
+		// the part the robot plays: one of the ROLE_ constants
 		c.set ("getRole", new LuaFunction ("chaos.getRole")
+		{
+			public Object call (Object[] args)		{ return Double.valueOf (role ().ordinal ()); }
+		});
+
+		// setRole (chaos.ROLE_DEFENDER) and so on; a number of no role, or none at
+		// all, is said once and ignored. The coordination of the robot says the part
+		// it plays every so often, so what a script says lasts until it says otherwise
+		c.set ("setRole", new LuaFunction ("chaos.setRole")
 		{
 			public Object call (Object[] args)
 			{
-				LuaTable	t = new LuaTable ();
+				Object		a = LuaFunction.arg (args, 0);
+				Double		d = Lua.tonumber (a);
+				int			i = (d != null) ? d.intValue () : -1;
 
-				t.set ("role", (role != null) ? role : "");
-				return t;
+				if ((d != null) && (i >= 0) && (i < ROLES.length) && (d.doubleValue () == i))
+				{
+					role (ROLES[i]);
+					return null;
+				}
+
+				StringBuilder	sb = new StringBuilder ();
+
+				for (int k = 0; k < ROLES.length; k++)
+					sb.append ((k > 0) ? ", " : "").append ("chaos.").append (ROLE_).append (ROLES[k].name ()).append (" (").append (k).append (")");
+
+				String		what = name + " was given " + Lua.tostring (a) + " and ignored: it wants one of " + sb;
+
+				complain (what);
+				if (warned.add (name + "/" + Lua.tostring (a)))		System.out.println ("  [CHAOS] " + what);
+				return null;
 			}
 		});
 

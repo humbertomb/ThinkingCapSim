@@ -192,7 +192,11 @@ public class LuaHelp
 		{ "getDesiredPos", "", "Where it was told to end up, as a point." },
 		{ "setKick", "", "Kick now." },
 		{ "setSynchroKick", "on", "Kick when the ball is where it should be (true or false)." },
-		{ "getRole", "", "The part this robot plays in the team, in <span class=\"mono\">role</span>." },
+		{ "getRole", "", "The part this robot plays in the team: one of the constants <span class=\"mono\">chaos.ROLE_ATTACKER</span>, "
+					+ "<span class=\"mono\">ROLE_SUPPORTER</span>, <span class=\"mono\">ROLE_DEFENDER</span>. ROLE_ATTACKER until "
+					+ "something says otherwise." },
+		{ "setRole", "role", "The part this robot is to play: one of the ROLE_ constants. The coordination of the robot says "
+					+ "the part every second, so what is set here lasts until it says another." },
 		{ "getOptimalPose", "", "Where the team would have this robot be, as a point." },
 		{ "getDefPose", "", "Where it defends from, as a point." },
 		{ "bookBall", "", "Asks the team for the ball, and says whether it was given." },
@@ -367,6 +371,13 @@ public class LuaHelp
 		for (int i = 0; i < Chaos.STATES.length; i++)
 			h.append ("<tr valign=\"top\"><td width=\"38%\"><span class=\"mono\"><b>")
 			 .append (Chaos.REFEREE_).append (Chaos.STATES[i].name ()).append ("</b></span></td><td>").append (i).append ("</td></tr>");
+		h.append ("</table>");
+		h.append ("<p>The parts a robot plays in its team (<span class=\"mono\">chaos.getRole</span>, ")
+		 .append ("<span class=\"mono\">chaos.setRole</span>) are constants too:</p>");
+		h.append ("<table width=\"100%\" cellpadding=\"4\" cellspacing=\"0\">");
+		for (int i = 0; i < Chaos.ROLES.length; i++)
+			h.append ("<tr valign=\"top\"><td width=\"38%\"><span class=\"mono\"><b>")
+			 .append (Chaos.ROLE_).append (Chaos.ROLES[i].name ()).append ("</b></span></td><td>").append (i).append ("</td></tr>");
 		h.append ("</table><br>");
 
 		// the tables the bridge answers with
@@ -378,7 +389,6 @@ public class LuaHelp
 		fields (h, "A point", "getCurrentPos, getStartPos, getDesiredPos, getBallVel, getOptimalPose, getDefPose", POINT_FIELDS);
 		fields (h, "The behaviour", "chaos.getBehaviorInfo ()", BEHAVIOUR_FIELDS);
 		fields (h, "The game", "chaos.getGameState ()", GAME_FIELDS);
-		fields (h, "The part played", "chaos.getRole ()", ROLE_FIELDS);
 
 		card (h, "math", "math", "tclib.behaviours.lua.interpreter.LuaLib",
 			  "The whole of the numbers. These are the functions of Lua, so they think in radians while everything of the "
@@ -471,11 +481,6 @@ public class LuaHelp
 		{ "time", "number", "How long the match had been running, in ms." },
 		{ "kickoff", "number", "The team that kicks off (0 the red, 1 the blue): drawn at the start, and after a goal the one that conceded it; -1 before the draw." },
 		{ "ownKickoff", "boolean", "Whether it is the team of this robot that kicks off." },
-	};
-
-	static private final String[][]	ROLE_FIELDS =
-	{
-		{ "role", "string", "The part the robot plays: player, goalie, ... as the settings say." },
 	};
 
 

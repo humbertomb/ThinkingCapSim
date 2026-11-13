@@ -10,6 +10,7 @@ import tc.shared.linda.*;
 import tc.shared.lps.lpo.LPO;
 import tclib.utils.pos.Position;
 import tcrob.umu.soccer.linda.ItemCoordination;
+import tcrob.umu.soccer.linda.ItemRole;
 import tcrob.umu.soccer.linda.SoccerTuple;
 
 /**
@@ -24,6 +25,9 @@ import tcrob.umu.soccer.linda.SoccerTuple;
  *
  * And it is told what each robot of the team says (its own included): for
  * now it only says what it is told.
+ *
+ * It also tells the controller of the robot, as often, the part it is to play
+ * in the team (ROLE, {@link ItemRole}): for now always ATTACKER.
  */
 public class SoccerCoordination extends Planner
 {
@@ -37,6 +41,8 @@ public class SoccerCoordination extends Planner
 	protected double				ballAnchor;				// and how well anchored [0..1]
 	protected boolean				red;					// whether it plays in the RED team
 	protected long					csent;					// when the robot last told its team [ms]
+	protected ItemRole.PlayerRole	role	= ItemRole.PlayerRole.ATTACKER;		// the part the robot is to play
+	protected long					rsent;					// when the controller was last told it [ms]
 
 	// Constructors
 	public SoccerCoordination (ModuleConfig cfg, Linda linda)
@@ -54,9 +60,17 @@ public class SoccerCoordination extends Planner
 	{
 		long		now = System.currentTimeMillis ();
 
+		if ((now - rsent) >= ROLE_PERIOD)
+		{
+			rsent	= now;
+			linda.write (new Tuple (SoccerTuple.ROLE, new ItemRole (role, now)));
+		}
 		if ((now - csent) < COORD_PERIOD)			return;
 		if (coordinate ())							csent = now;
 	}
+
+	/** How often the controller is told the part the robot is to play [ms]. */
+	static public final long		ROLE_PERIOD		= 1000;
 
 	/**
 	 * Tells the team (COORDINATION) who the robot is, where it is and how sure it
