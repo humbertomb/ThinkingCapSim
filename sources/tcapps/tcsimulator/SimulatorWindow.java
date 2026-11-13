@@ -347,6 +347,12 @@ public class SimulatorWindow extends JFrame implements WorldCanvas.Listener, Sim
 				canvas.repaint ();
 			}
 		}));
+		JMenuItem	clear = new JMenuItem ("Clear robot paths");
+		clear.addActionListener (new java.awt.event.ActionListener ()
+		{
+			public void actionPerformed (ActionEvent e)		{ clearPaths (); }
+		});
+		mview.add (clear);
 		mview.addSeparator ();
 		mview.add (view3d.menuItem (mask));
 		mb.add (mview);
@@ -815,6 +821,23 @@ public class SimulatorWindow extends JFrame implements WorldCanvas.Listener, Sim
 		if (stamp)		rv.posed = now;
 		rv.trail.add (new RobotView.Pose (data.real_x, data.real_y, data.real_a, stamp));
 		while (rv.trail.size () > TRAIL_MAX)		rv.trail.remove (0);
+	}
+
+	/**
+	 * Forgets where every robot has been: the route and the poses along it start
+	 * again from where each robot is now.
+	 */
+	public void clearPaths ()
+	{
+		synchronized (robots)
+		{
+			for (RobotView rv : robots)
+			{
+				rv.trail.clear ();
+				rv.posed	= 0;
+			}
+		}
+		canvas.repaint ();
 	}
 
 	public int addObject (SimObject object)

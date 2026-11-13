@@ -1,0 +1,169 @@
+{
+  "apw": true,
+  "starts": [
+    {
+      "x": -4.25,
+      "y": 0,
+      "z": 0,
+      "orientation": 0
+    }
+  ],
+  "path": [],
+  "walls": {
+    "defaults": {
+      "width": 0.01,
+      "height": 0.75,
+      "texture": "./conf/3dmodels/textures/wall.jpg"
+    },
+    "items": [
+      {
+        "x1": -5,
+        "y1": -1.5,
+        "z1": 0,
+        "x2": 5,
+        "y2": -1.5,
+        "z2": 0
+      },
+      {
+        "x1": -5,
+        "y1": 1.5,
+        "z1": 0,
+        "x2": 5,
+        "y2": 1.5,
+        "z2": 0
+      },
+      {
+        "x1": -5,
+        "y1": -1.5,
+        "z1": 0,
+        "x2": -5,
+        "y2": 1.5,
+        "z2": 0
+      },
+      {
+        "x1": 5,
+        "y1": -1.5,
+        "z1": 0,
+        "x2": 5,
+        "y2": 1.5,
+        "z2": 0
+      }
+    ]
+  },
+  "markings": {
+    "defaults": {
+      "color": "white",
+      "width": 0.05
+    },
+    "items": [
+      {
+        "x1": -4.8,
+        "y1": 0,
+        "z1": 0,
+        "x2": 4.8,
+        "y2": 0,
+        "z2": 0,
+        "color": "white",
+        "width": 0.03
+      }
+    ]
+  },
+  "icons": [],
+  "objects": [],
+  "aobjects": [
+    {
+      "label": "obstaculo-movil-1",
+      "icon": "ball",
+      "image": "./conf/2dmodels/ball.png",
+      "x": -1.8,
+      "y": -0.65,
+      "z": 0.04,
+      "orientation": 0,
+      "radius": 0.25,
+      "color": "yellow",
+      "shape": "./conf/3dmodels/aibo/aibo-ball.3ds",
+      "usecolor": true,
+      "dynamics": "tcapps.tcsimulator.simulator.objects.SimMobileObject",
+      "movement": "ACCELERATED",
+      "speed": 0.32,
+      "acceleration": 0,
+      "mass": 1,
+      "coef_col": 0.2,
+      "coef_fric": 0
+    },
+    {
+      "label": "obstaculo-movil-2",
+      "icon": "ball",
+      "image": "./conf/2dmodels/ball.png",
+      "x": 1,
+      "y": 0.65,
+      "z": 0.04,
+      "orientation": 180,
+      "radius": 0.25,
+      "color": "yellow",
+      "shape": "./conf/3dmodels/aibo/aibo-ball.3ds",
+      "usecolor": true,
+      "dynamics": "tcapps.tcsimulator.simulator.objects.SimMobileObject",
+      "movement": "ACCELERATED",
+      "speed": 0.25,
+      "acceleration": 0,
+      "mass": 1,
+      "coef_col": 0.2,
+      "coef_fric": 0
+    },
+    {
+      "label": "obstaculo-movil-3",
+      "icon": "ball",
+      "image": "./conf/2dmodels/ball.png",
+      "x": 3.2,
+      "y": 0,
+      "z": 0.04,
+      "orientation": 180,
+      "radius": 0.25,
+      "color": "yellow",
+      "shape": "./conf/3dmodels/aibo/aibo-ball.3ds",
+      "usecolor": true,
+      "dynamics": "tcapps.tcsimulator.simulator.objects.SimMobileObject",
+      "movement": "ACCELERATED",
+      "speed": 0.2,
+      "acceleration": 0,
+      "mass": 1,
+      "coef_col": 0.2,
+      "coef_fric": 0
+    }
+  ],
+  "zones": {
+    "defaults": {
+      "texture": "./conf/3dmodels/textures/floor.jpg"
+    },
+    "items": [
+      {
+        "label": "Pasillo reactivo con obstaculos moviles",
+        "x": -5,
+        "y": -1.5,
+        "z": 0,
+        "width": 10,
+        "height": 3,
+        "texture": "./conf/3dmodels/textures/floor2.jpg"
+      }
+    ]
+  },
+  "fareas": {
+    "defaults": {
+      "texture": "./conf/3dmodels/textures/farea.jpg"
+    },
+    "items": []
+  },
+  "connectors": {
+    "defaults": {
+      "width": 0.005,
+      "height": 1.9,
+      "texture": "./conf/3dmodels/textures/wall.jpg"
+    },
+    "items": []
+  },
+  "waypoints": [],
+  "docks": [],
+  "beacons": [],
+  "cbeacons": []
+}
