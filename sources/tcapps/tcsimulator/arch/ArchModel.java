@@ -260,11 +260,45 @@ public class ArchModel
 	/* ------------------------------------------------------------------ */
 
 	/** Indices of the robots, in order. */
+	/**
+	 * The robots of the deployment, by index, in the order they are shown: by
+	 * name (BLUE-2 before BLUE-10), so that a robot renamed takes its place among
+	 * the others. Where they are in the file does not change.
+	 */
 	public List<Integer> robots ()
 	{
 		List<Integer>	l = new ArrayList<Integer> ();
 		for (int i = 0; i < deploy.robots.size (); i++)		l.add (i);
+		l.sort ((a, b) -> byName (getRobotId (a), getRobotId (b)));
 		return l;
+	}
+
+	/** Two names in the order a person reads them: case aside, and the numbers in them by what they are worth. */
+	static public int byName (String a, String b)
+	{
+		int		i = 0, j = 0;
+
+		a	= (a == null) ? "" : a.toUpperCase ();
+		b	= (b == null) ? "" : b.toUpperCase ();
+		while ((i < a.length ()) && (j < b.length ()))
+		{
+			char	ca = a.charAt (i), cb = b.charAt (j);
+
+			if (Character.isDigit (ca) && Character.isDigit (cb))
+			{
+				int		si = i, sj = j;
+				while ((i < a.length ()) && Character.isDigit (a.charAt (i)))		i++;
+				while ((j < b.length ()) && Character.isDigit (b.charAt (j)))		j++;
+				int		c = new java.math.BigInteger (a.substring (si, i)).compareTo (new java.math.BigInteger (b.substring (sj, j)));
+				if (c != 0)		return c;
+			}
+			else
+			{
+				if (ca != cb)	return Character.compare (ca, cb);
+				i++;	j++;
+			}
+		}
+		return Integer.compare (a.length () - i, b.length () - j);
 	}
 
 	protected Robot robot (int r)					{ return deploy.robots.get (r); }
