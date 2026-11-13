@@ -23,8 +23,8 @@ import tcrob.umu.soccer.linda.SoccerTuple;
  * (NAVIGATION) and where the ball is in the LPS (LPS), which it is to be
  * registered for, as it is to COORDINATION.
  *
- * And it is told what each robot of the team says (its own included): it
- * says it and, with local graphics, draws it on the field
+ * And it is told what each robot of the team says (its own included): with
+ * local graphics it draws it on the field
  * ({@link tcrob.umu.soccer.gui.SoccerCoordinationWindow}).
  *
  * It also tells the controller of the robot, as often, the part it is to play
@@ -174,7 +174,6 @@ public class SoccerCoordination extends Planner
 	{
 		if (item == null)		return;
 
-		System.out.println ("  [Coord " + getConfig ().robot () + "] <= " + item);
 		if (win != null)						win.update (item);
 	}
 }
