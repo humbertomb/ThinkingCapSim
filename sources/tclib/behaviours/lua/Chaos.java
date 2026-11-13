@@ -80,7 +80,7 @@ public class Chaos implements LuaBridge
 	static public final String		REFEREE_	= "REFEREE_";
 
 	/**
-	 * The parts a robot can play in its team (chaos.getRole, chaos.setRole), as
+	 * The parts a robot can play in its team (chaos.getRole), as
 	 * constants of the table: ROLE_ATTACKER, ROLE_SUPPORTER and ROLE_DEFENDER,
 	 * each worth its place in {@link tcrob.umu.soccer.linda.ItemRole.PlayerRole}.
 	 */
@@ -95,6 +95,7 @@ public class Chaos implements LuaBridge
 	protected Position				start		= new Position ();		// where it starts (m, rad): its position at a kick-off
 	protected Position				ballvel		= new Position ();		// how fast the ball goes (m/s)
 	protected volatile tcrob.umu.soccer.linda.ItemRole.PlayerRole	role	= tcrob.umu.soccer.linda.ItemRole.PlayerRole.ATTACKER;	// the part it plays
+	protected Position				rolepos		= new Position ();		// where the part it plays has it be (m, in the field of its team)
 	protected volatile ItemReferee	referee;							// the last thing the referee said, null while nothing
 	protected volatile ItemReferee.GameStates	gstate;					// the state of the game for this robot (null: the one the referee last said)
 
@@ -221,7 +222,7 @@ public class Chaos implements LuaBridge
 	public void pose (Position p)								{ if (p != null) synchronized (pose) { pose.set (tcrob.umu.soccer.SoccerTeam.field (p, red)); } }
 	/** Where the robot starts (in the world), which the scripts read with chaos.getStartPos (in the field of its team). */
 	public void start (double x, double y, double alpha)		{ start.set (tcrob.umu.soccer.SoccerTeam.field (new Position (x, y, alpha), red)); }
-	/** Where the robot is told to go (in the world), which the scripts read with chaos.getOptimalPose (in the field of its team). */
+	/** Where the robot is told to go (in the world), which the scripts read with chaos.getDesiredPos (in the field of its team). */
 	public void desired (Position p)							{ if (p != null) desired.set (tcrob.umu.soccer.SoccerTeam.field (p, red)); }
 
 	/**
@@ -266,6 +267,8 @@ public class Chaos implements LuaBridge
 	/** The part the robot plays in its team (ATTACKER when none is said). */
 	public void role (tcrob.umu.soccer.linda.ItemRole.PlayerRole r)	{ role = (r != null) ? r : tcrob.umu.soccer.linda.ItemRole.PlayerRole.ATTACKER; }
 	public tcrob.umu.soccer.linda.ItemRole.PlayerRole role ()	{ return role; }
+	/** Where the part it plays has the robot be (in the world, m), which the scripts read with chaos.getRolePos (in the field of its team). */
+	public void rolePos (double x, double y)						{ synchronized (rolepos) { rolepos.set (tcrob.umu.soccer.SoccerTeam.field (new Position (x, y, 0.0), red)); } }
 
 	/*
 	 * What the scripts asked for, the three velocities of the control action, in what
@@ -693,44 +696,20 @@ public class Chaos implements LuaBridge
 			public Object call (Object[] args)		{ return Double.valueOf (role ().ordinal ()); }
 		});
 
-		// setRole (chaos.ROLE_DEFENDER) and so on; a number of no role, or none at
-		// all, is said once and ignored. The coordination of the robot says the part
-		// it plays every so often, so what a script says lasts until it says otherwise
-		c.set ("setRole", new LuaFunction ("chaos.setRole")
+		// where the part it plays has it be, in the field of its team, in mm
+		c.set ("getRolePos", new LuaFunction ("chaos.getRolePos")
 		{
 			public Object call (Object[] args)
 			{
-				Object		a = LuaFunction.arg (args, 0);
-				Double		d = Lua.tonumber (a);
-				int			i = (d != null) ? d.intValue () : -1;
+				LuaTable	t = new LuaTable ();
 
-				if ((d != null) && (i >= 0) && (i < ROLES.length) && (d.doubleValue () == i))
+				synchronized (rolepos)
 				{
-					role (ROLES[i]);
-					return null;
+					t.set ("x", Double.valueOf (rolepos.x () * MM));
+					t.set ("y", Double.valueOf (rolepos.y () * MM));
 				}
-
-				StringBuilder	sb = new StringBuilder ();
-
-				for (int k = 0; k < ROLES.length; k++)
-					sb.append ((k > 0) ? ", " : "").append ("chaos.").append (ROLE_).append (ROLES[k].name ()).append (" (").append (k).append (")");
-
-				String		what = name + " was given " + Lua.tostring (a) + " and ignored: it wants one of " + sb;
-
-				complain (what);
-				if (warned.add (name + "/" + Lua.tostring (a)))		System.out.println ("  [CHAOS] " + what);
-				return null;
+				return t;
 			}
-		});
-
-		c.set ("getOptimalPose", new LuaFunction ("chaos.getOptimalPose")
-		{
-			public Object call (Object[] args)		{ return point (desired.x (), desired.y (), desired.alpha); }
-		});
-
-		c.set ("getDefPose", new LuaFunction ("chaos.getDefPose")
-		{
-			public Object call (Object[] args)		{ return point (desired.x (), desired.y (), desired.alpha); }
 		});
 
 		c.set ("bookBall", new LuaFunction ("chaos.bookBall")

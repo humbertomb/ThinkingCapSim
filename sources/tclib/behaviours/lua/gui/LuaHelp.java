@@ -193,12 +193,10 @@ public class LuaHelp
 		{ "setKick", "", "Kick now." },
 		{ "setSynchroKick", "on", "Kick when the ball is where it should be (true or false)." },
 		{ "getRole", "", "The part this robot plays in the team: one of the constants <span class=\"mono\">chaos.ROLE_ATTACKER</span>, "
-					+ "<span class=\"mono\">ROLE_SUPPORTER</span>, <span class=\"mono\">ROLE_DEFENDER</span>. ROLE_ATTACKER until "
-					+ "something says otherwise." },
-		{ "setRole", "role", "The part this robot is to play: one of the ROLE_ constants. The coordination of the robot says "
-					+ "the part every second, so what is set here lasts until it says another." },
-		{ "getOptimalPose", "", "Where the team would have this robot be, as a point." },
-		{ "getDefPose", "", "Where it defends from, as a point." },
+					+ "<span class=\"mono\">ROLE_SUPPORTER</span>, <span class=\"mono\">ROLE_DEFENDER</span>, as the coordination "
+					+ "of the robot says it. ROLE_ATTACKER until it says otherwise." },
+		{ "getRolePos", "", "Where the part this robot plays has it be: <span class=\"mono\">x</span> and <span class=\"mono\">y</span> "
+					+ "in mm, in the field, as the coordination of the robot says it." },
 		{ "bookBall", "", "Asks the team for the ball, and says whether it was given." },
 		{ "haveBookedBall", "", "Whether this robot has the ball booked." },
 		{ "releaseBookedBall", "", "Gives the ball back to the team." },
@@ -372,8 +370,7 @@ public class LuaHelp
 			h.append ("<tr valign=\"top\"><td width=\"38%\"><span class=\"mono\"><b>")
 			 .append (Chaos.REFEREE_).append (Chaos.STATES[i].name ()).append ("</b></span></td><td>").append (i).append ("</td></tr>");
 		h.append ("</table>");
-		h.append ("<p>The parts a robot plays in its team (<span class=\"mono\">chaos.getRole</span>, ")
-		 .append ("<span class=\"mono\">chaos.setRole</span>) are constants too:</p>");
+		h.append ("<p>The parts a robot plays in its team (<span class=\"mono\">chaos.getRole</span>) are constants too:</p>");
 		h.append ("<table width=\"100%\" cellpadding=\"4\" cellspacing=\"0\">");
 		for (int i = 0; i < Chaos.ROLES.length; i++)
 			h.append ("<tr valign=\"top\"><td width=\"38%\"><span class=\"mono\"><b>")
@@ -386,7 +383,7 @@ public class LuaHelp
 		 .append ("with what they are worth: a script reads them as <span class=\"mono\">ball.rho</span> or ")
 		 .append ("<span class=\"mono\">chaos.getGameState ().state</span>.</p>");
 		fields (h, "An object", "chaos.getLpo (index)", OBJECT_FIELDS);
-		fields (h, "A point", "getCurrentPos, getStartPos, getDesiredPos, getBallVel, getOptimalPose, getDefPose", POINT_FIELDS);
+		fields (h, "A point", "getCurrentPos, getStartPos, getDesiredPos, getBallVel", POINT_FIELDS);
 		fields (h, "The behaviour", "chaos.getBehaviorInfo ()", BEHAVIOUR_FIELDS);
 		fields (h, "The game", "chaos.getGameState ()", GAME_FIELDS);
 
@@ -446,7 +443,7 @@ public class LuaHelp
 
 	static private final String[][]	POINT_FIELDS =
 	{
-		{ "x", "number", "In mm: a position on the field (getCurrentPos, getDesiredPos, the poses) or a speed in mm a second (getBallVel)." },
+		{ "x", "number", "In mm: a position on the field (getCurrentPos, getDesiredPos, getRolePos) or a speed in mm a second (getBallVel)." },
 		{ "y", "number", "" },
 		{ "theta", "number", "The heading, in degrees; 0 for a speed." },
 		{ "quality", "number", "How good the position is, 0 to 1: 1 in the simulation, which knows where the robot is." },
