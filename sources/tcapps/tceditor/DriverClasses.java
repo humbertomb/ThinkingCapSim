@@ -33,6 +33,15 @@ public class DriverClasses
 {
 	static private final Map<String, List<String>>	CACHE = new HashMap<String, List<String>> ();
 	static private long								built;		// the class path as it was when the cache was filled (see stamp)
+	static private long								stamped;	// when the class path was last looked at (ms)
+	static private long								lastStamp;	// and what it was then
+
+	/**
+	 * How often the class path is looked at again (ms): walking it is cheap but
+	 * not free, and a panel that asks for classes while it paints asks many times
+	 * a second; a class the IDE builds is offered within this much time.
+	 */
+	static public final long						STAMP_MS	= 1000;
 
 	/**
 	 * The classes that derive from a class, by name and in order. An empty list
@@ -77,7 +86,7 @@ public class DriverClasses
 					+ ((not != null) ? "|-" + String.join (",", not) : "");
 		// what was found is kept only while the development stays as it was: a class
 		// written while the program runs (the IDE builds it) is to be offered too
-		long	now = stamp ();
+		long	now = recentStamp ();
 
 		if (now != built)					{ CACHE.clear ();	SYMBOLS.clear ();	built = now; }
 		if (CACHE.containsKey (cached))		return CACHE.get (cached);
@@ -88,7 +97,7 @@ public class DriverClasses
 	}
 
 	/** Forgets what was found (the development having been built again, say). */
-	static public synchronized void flush ()					{ CACHE.clear ();	SYMBOLS.clear ();	built = 0; }
+	static public synchronized void flush ()					{ CACHE.clear ();	SYMBOLS.clear ();	built = 0;	stamped = 0; }
 
 	/**
 	 * The class path as it is now, in one number: the directories under its
@@ -97,6 +106,18 @@ public class DriverClasses
 	 * and the jars and when they were. Walking the directories alone, and not
 	 * their files, is what makes it cheap enough to do every time.
 	 */
+	static private long recentStamp ()
+	{
+		long	t = System.currentTimeMillis ();
+
+		if ((stamped == 0) || (t - stamped >= STAMP_MS) || (t < stamped))
+		{
+			lastStamp	= stamp ();
+			stamped		= t;
+		}
+		return lastStamp;
+	}
+
 	static private long stamp ()
 	{
 		String		cp = System.getProperty ("java.class.path");
@@ -164,6 +185,17 @@ public class DriverClasses
 	 */
 	static public synchronized Map<String, List<String>> symbolsOf (String name, java.util.Collection<String> known)
 	{
+		return symbolsOf (name, () -> known);
+	}
+
+	/**
+	 * The same, with the symbols worth looking for worked out only when the class
+	 * has not been read yet: working them out is what takes the time, and a class
+	 * already read does not need them.
+	 */
+	static public synchronized Map<String, List<String>> symbolsOf (String name, java.util.function.Supplier<? extends java.util.Collection<String>> knownSupplier)
+	{
+		java.util.Collection<String>	known;
 		Map<String, List<String>>	out;
 		String						cls;
 
@@ -173,6 +205,7 @@ public class DriverClasses
 		if (out != null)											return out;
 
 		out		= new LinkedHashMap<String, List<String>> ();
+		known	= knownSupplier.get ();
 		cls		= name;
 		for (int i = 0; (cls != null) && (i < 32) && !MODULE_ROOT.equals (cls); i++)
 		{

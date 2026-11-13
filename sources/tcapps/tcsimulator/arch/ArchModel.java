@@ -756,7 +756,7 @@ public class ArchModel
 	 */
 	private java.util.Map<String, List<String>> named (Block b)
 	{
-		java.util.Map<String, List<String>>	all = tcapps.tceditor.DriverClasses.symbolsOf (classOf (b), symbols ());
+		java.util.Map<String, List<String>>	all = tcapps.tceditor.DriverClasses.symbolsOf (classOf (b), this::symbols);
 		java.util.Map<String, List<String>>	own;
 
 		if ((b == null) || (b.kind != ROUTER))		return all;

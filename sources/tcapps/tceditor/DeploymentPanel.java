@@ -449,6 +449,8 @@ public class DeploymentPanel extends JPanel implements ArchCanvas.Listener
 		canvas.addListener (this);
 		JScrollPane	canvasSP = new JScrollPane (canvas);
 		canvasSP.setBorder (BorderFactory.createEmptyBorder ());
+		canvasSP.getHorizontalScrollBar ().setUnitIncrement (24);		// a diagram of several robots is wide: the wheel and the arrows move it on
+		canvasSP.getVerticalScrollBar ().setUnitIncrement (24);
 
 		// --- left: toolbar
 		JToolBar	tb = new JToolBar (JToolBar.VERTICAL);

@@ -116,6 +116,13 @@ public class ArchCanvas extends JPanel
 	protected Dimension				layoutSize	= new Dimension (600, 400);
 	protected int					offx, offy;			// centring offset
 
+	// what the model says of every block, asked once a paint: working it out reads
+	// the classes the blocks run, and a block is asked about many times a paint
+	protected Map<Block, List<String>>	inputsOf	= new java.util.HashMap<Block, List<String>> ();
+	protected Map<Block, List<String>>	outputsOf	= new java.util.HashMap<Block, List<String>> ();
+	protected Map<Block, List<String>>	fixedOf		= new java.util.HashMap<Block, List<String>> ();
+	protected Map<Block, Boolean>		superOf		= new java.util.HashMap<Block, Boolean> ();
+
 	// in-place name editor
 	protected javax.swing.JTextField	editor;
 	protected Block					editing;
@@ -279,6 +286,10 @@ public class ArchCanvas extends JPanel
 
 	protected void layoutBlocks ()
 	{
+		inputsOf.clear ();
+		outputsOf.clear ();
+		fixedOf.clear ();
+		superOf.clear ();
 		bounds.clear ();
 		robotLabels.clear ();
 		measure ();
@@ -686,7 +697,7 @@ public class ArchCanvas extends JPanel
 			break;
 		case ArchModel.MODULE:
 			paintThread (g, b, r, selected);
-			g.setColor (model.isSupervisor (b) ? C_SUPER : C_MODULE);
+			g.setColor (isSupervisor (b) ? C_SUPER : C_MODULE);
 			g.fillRect (r.x, r.y, r.width, r.height);
 			g.setColor (border);
 			g.drawRect (r.x, r.y, r.width, r.height);
@@ -886,13 +897,15 @@ public class ArchCanvas extends JPanel
 	 */
 	protected List<String> symbolsOf (Block b)
 	{
-		return (showsymbols && (model != null) && (b != null)) ? model.inputs (b) : new java.util.ArrayList<String> ();
+		if (!showsymbols || (model == null) || (b == null))		return new java.util.ArrayList<String> ();
+		return remembered (inputsOf, b, model::inputs);
 	}
 
 	/** The symbols a block writes, as the model reads them off the class it runs. */
 	protected List<String> producedBy (Block b)
 	{
-		return (showsymbols && (model != null) && (b != null)) ? model.produces (b) : new java.util.ArrayList<String> ();
+		if (!showsymbols || (model == null) || (b == null))		return new java.util.ArrayList<String> ();
+		return remembered (outputsOf, b, model::produces);
 	}
 
 	/** Whether the symbols of the blocks are written under them. */
@@ -1013,7 +1026,31 @@ public class ArchCanvas extends JPanel
 	 */
 	protected List<String> standardOf (Block b)
 	{
-		return ((model != null) && (b != null)) ? model.fixed (b) : new java.util.ArrayList<String> ();
+		if ((model == null) || (b == null))		return new java.util.ArrayList<String> ();
+		return remembered (fixedOf, b, model::fixed);
+	}
+
+	/** Whether a module is a supervisor, which is drawn in a colour of its own. */
+	protected boolean isSupervisor (Block b)
+	{
+		return (model != null) && remembered (superOf, b, model::isSupervisor);
+	}
+
+	/**
+	 * What the model says of a block, asked only the first time in a paint (the
+	 * question may itself ask about other blocks, so the map is not filled while
+	 * it is being asked).
+	 */
+	static protected <T> T remembered (Map<Block, T> known, Block b, java.util.function.Function<Block, T> ask)
+	{
+		T		v = known.get (b);
+
+		if (v == null)
+		{
+			v	= ask.apply (b);
+			known.put (b, v);
+		}
+		return v;
 	}
 
 	/** How wide a lot of symbols is written, the lines they travel by and the columns they take included (0 for none). */
