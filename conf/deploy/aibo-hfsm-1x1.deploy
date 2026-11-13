@@ -28,7 +28,7 @@
           "name": "Controller",
           "properties": {
             "CLASS": "tcrob.umu.soccer.SoccerHfsmController",
-            "GFX": "false",
+            "GFX": "true",
             "MODE": "shared",
             "PASSIVE": "true",
             "PRG": "./conf/programs/hfsm/match_attacker.hfsm",
