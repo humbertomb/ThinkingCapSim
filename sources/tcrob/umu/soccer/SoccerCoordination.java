@@ -242,7 +242,7 @@ public class SoccerCoordination extends Planner
 		double[]	b = (ball != null) ? ball : new double[] { 0.0, 0.0 };
 
 		parts	= SoccerRoles.assign (players, b[0], b[1], red);
-		if (win != null)							win.roles (parts, (seen != null) ? seen.robot : null);
+		if (win != null)							win.roles (parts, (seen != null) ? seen.robot : null, keepers);
 
 		SoccerRoles.Assignment	mine = parts.get (me);
 		if (mine == null)							return;		// a goalkeeper, or it has not said where it is yet

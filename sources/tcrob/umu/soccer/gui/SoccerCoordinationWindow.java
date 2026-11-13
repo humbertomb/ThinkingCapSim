@@ -54,6 +54,7 @@ public class SoccerCoordinationWindow extends JFrame
 	protected Map<String, Long>			when	= new HashMap<String, Long> ();					// and when it was received [ms]
 	protected Map<String, SoccerRoles.Assignment>	parts	= new HashMap<String, SoccerRoles.Assignment> ();	// the parts worked out, by name
 	protected String					believed;						// the robot whose ball the team believes in (null: none)
+	protected Set<String>				keepers	= new HashSet<String> ();						// the goalkeepers, by name
 	protected boolean					showGreen		= true;			// View menu: the green of the field
 	static public final Color			BALL_COLOR		= Color.ORANGE;
 	static public final Color			ROLE_COLOR		= Color.YELLOW;
@@ -126,12 +127,13 @@ public class SoccerCoordinationWindow extends JFrame
 	}
 
 	/** The parts of the players, and the robot whose ball the team believes in. */
-	public void roles (Map<String, SoccerRoles.Assignment> parts, String believed)
+	public void roles (Map<String, SoccerRoles.Assignment> parts, String believed, Set<String> keepers)
 	{
 		synchronized (said)
 		{
 			this.parts		= new HashMap<String, SoccerRoles.Assignment> (parts);
 			this.believed	= believed;
+			this.keepers	= new HashSet<String> (keepers);
 		}
 		SwingUtilities.invokeLater (() -> view.redraw ());
 	}
@@ -157,6 +159,7 @@ public class SoccerCoordinationWindow extends JFrame
 			java.util.List<Long>				times = new ArrayList<Long> ();
 			Map<String, SoccerRoles.Assignment>	roles;
 			String								best;
+			Set<String>							goalies;
 
 			synchronized (said)
 			{
@@ -165,6 +168,7 @@ public class SoccerCoordinationWindow extends JFrame
 				for (ItemCoordination c : items)		times.add (when.get (c.robot));
 				roles	= parts;
 				best	= believed;
+				goalies	= keepers;
 			}
 
 			model.clearView ();
@@ -210,7 +214,10 @@ public class SoccerCoordinationWindow extends JFrame
 				model.addRawEllipse (x, y, Math.max (1.0, SIGMAS * c.sx * 1000.0), Math.max (1.0, SIGMAS * c.sy * 1000.0), Color.ORANGE);
 				model.addRawCircle (x, y, r, Model2D.FILLED, color);
 				model.addRawText (x + r, y + r, c.robot, Color.WHITE);
-				model.addRawText (x + r, y - r - 120.0, (a != null) ? a.role.name () : "KEEPER", ROLE_COLOR);
+				// the part: the goalkeeper is always one, and one that has said nothing lately has none
+				String		part = goalies.contains (c.robot) ? "KEEPER" : ((a != null) ? a.role.name () : null);
+				if (part != null)
+					model.addRawText (x + r, y - r - 120.0, part, ROLE_COLOR);
 			}
 
 			model.setBB (-xb, -yb, xb, yb);
