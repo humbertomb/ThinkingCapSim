@@ -112,29 +112,36 @@ public class SoccerCoordination extends Planner
 	 * navigation has said where the robot is. A new item every time: the one
 	 * written goes on to the other robots and is not to change under them.
 	 *
+	 * It is worked out holding the module and written once it is let go: the
+	 * local space tells the module (LPS, NAVIGATION) holding itself, so writing
+	 * on it holding the module would have each wait for the other.
+	 *
 	 * @return whether it was said
 	 */
-	protected synchronized boolean coordinate ()
+	protected boolean coordinate ()
 	{
 		ItemCoordination	c;
 		double				sx = 0.0, sy = 0.0;
 
-		if (pos == null)							return false;
-
-		if ((pos.uncert != null) && (pos.uncert.length >= 2) && (pos.uncert[0].length >= 1) && (pos.uncert[1].length >= 2))
+		synchronized (this)
 		{
-			sx	= Math.sqrt (Math.max (0.0, pos.uncert[0][0]));
-			sy	= Math.sqrt (Math.max (0.0, pos.uncert[1][1]));
-		}
+			if (pos == null)							return false;
 
-		c	= new ItemCoordination ();
-		c.setRobot (getConfig ().robot (), red ? SoccerTeam.RED : SoccerTeam.BLUE);
-		c.setPosition (pos.x (), pos.y (), sx, sy);
-		if (ballSeen)
-			c.setBall (pos.x () + ballRho * Math.cos (pos.alpha + ballTheta),
-					   pos.y () + ballRho * Math.sin (pos.alpha + ballTheta),
-					   ballAnchor);
-		c.set (System.currentTimeMillis ());
+			if ((pos.uncert != null) && (pos.uncert.length >= 2) && (pos.uncert[0].length >= 1) && (pos.uncert[1].length >= 2))
+			{
+				sx	= Math.sqrt (Math.max (0.0, pos.uncert[0][0]));
+				sy	= Math.sqrt (Math.max (0.0, pos.uncert[1][1]));
+			}
+
+			c	= new ItemCoordination ();
+			c.setRobot (getConfig ().robot (), red ? SoccerTeam.RED : SoccerTeam.BLUE);
+			c.setPosition (pos.x (), pos.y (), sx, sy);
+			if (ballSeen)
+				c.setBall (pos.x () + ballRho * Math.cos (pos.alpha + ballTheta),
+						   pos.y () + ballRho * Math.sin (pos.alpha + ballTheta),
+						   ballAnchor);
+			c.set (System.currentTimeMillis ());
+		}
 		linda.write (new Tuple (SoccerTuple.COORDINATION, c));
 		return true;
 	}

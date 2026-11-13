@@ -43,7 +43,6 @@ public class SoccerHfsmController extends HFSMController
 	protected Chaos					chaos;
 	protected Tuple					ntuple;						// what the scripts need of the vision (BEH_NEEDS): the scan of the camera and the objects
 	protected String				nsaid;						// what the vision was last told (scan and needs, as text); null: nothing yet
-	protected Tuple					stuple;						// how it is (STATUS)
 	protected String				ssaid;						// the state of the machine it last said it was in; null: none yet
 
 	public SoccerHfsmController (ModuleConfig cfg, Linda linda)
@@ -60,7 +59,6 @@ public class SoccerHfsmController extends HFSMController
 		if (lpos != null)						chaos.lpoNames (lpos.split ("[,;\\s]+"));
 		ntuple	= new Tuple (Tuple.BEHNEEDS, null);
 		nsaid	= null;
-		stuple	= new Tuple (Tuple.STATUS, null);
 		ssaid	= null;
 		return chaos;
 	}
@@ -174,17 +172,13 @@ public class SoccerHfsmController extends HFSMController
 		status (ItemStatus.OCCUPIED, name);
 	}
 
-	/** Says how it is (STATUS): a new item every time, as a shared Linda hands the reader the very object. */
+	/** Says how it is (STATUS): a new item and tuple every time, as a shared Linda hands the reader the very object. */
 	protected void status (int type, String message)
 	{
 		ItemStatus		item = new ItemStatus ();
 
 		item.set (type, message, System.currentTimeMillis ());
-		synchronized (stuple)
-		{
-			stuple.value	= item;
-			linda.write (stuple);
-		}
+		linda.write (new Tuple (Tuple.STATUS, item));		// a tuple of its own too: none is held while the space is written, which tells others holding itself
 	}
 
 	/** The name of this robot, as the referee names the players. */

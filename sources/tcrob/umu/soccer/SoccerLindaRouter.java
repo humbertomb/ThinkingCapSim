@@ -22,10 +22,18 @@ import tcrob.umu.soccer.linda.SoccerTuple;
  *
  * That is all it routes: none of the rest of what the base router carries
  * (PLAN, MOTION, the behaviours, CONFIG, STATUS, ...) is registered.
+ *
+ * What it routes it writes from a thread of its own, never from the one that
+ * told it: a space tells its listeners while it holds itself, so writing on
+ * the other space right there would hold one space while waiting for the
+ * other, and two robots routing opposite ways at once (one telling its team,
+ * the other bringing in what the referee said) would wait for each other for
+ * good.
  */
 public class SoccerLindaRouter extends LindaRouter
 {
 	protected volatile String		team;			// the team of the robot, as what it says has it (null until it has said anything)
+	protected java.util.concurrent.LinkedBlockingQueue<Runnable>	pending;		// what is still to be written, in order (see later)
 
 	public SoccerLindaRouter (String robotid, Linda lindalocal, Linda lindaglobal)
 	{
@@ -61,8 +69,40 @@ public class SoccerLindaRouter extends LindaRouter
 
 		team		= c.team;
 		tuple.space	= robotid;
-		lindaglobal.write (tuple);
+		later (() -> lindaglobal.write (tuple));
 		if (debug) System.out.println ("  [SoccerRouter] G=>" + tuple);
+	}
+
+	/**
+	 * Writes something on a space from the thread of the router, in the order it
+	 * was asked for, and not from the one that told the router (see above).
+	 * The thread is made the first time, since the router is told things from
+	 * the time it registers, which is before its own fields are set up.
+	 */
+	protected void later (Runnable write)
+	{
+		java.util.concurrent.LinkedBlockingQueue<Runnable>	q;
+
+		synchronized (this)
+		{
+			if (pending == null)
+			{
+				final java.util.concurrent.LinkedBlockingQueue<Runnable>	mine = new java.util.concurrent.LinkedBlockingQueue<Runnable> ();
+				Thread		t = new Thread (() ->
+				{
+					while (true)
+						try						{ mine.take ().run (); }
+						catch (InterruptedException e)	{ return; }
+						catch (Throwable e)		{ System.out.println ("--[SoccerRouter] " + e); }
+				}, "SoccerRouter-" + robotid);
+
+				t.setDaemon (true);
+				t.start ();
+				pending	= mine;
+			}
+			q	= pending;
+		}
+		q.add (write);
 	}
 
 	public void notify (Tuple tuple)
@@ -80,7 +120,7 @@ public class SoccerLindaRouter extends LindaRouter
 
 			if ((c != null) && (c.robot != null) && !c.robot.equals (robotid) && (t != null) && t.equals (c.team))
 			{
-				lindalocal.write (tuple);
+				later (() -> lindalocal.write (tuple));
 				if (debug) System.out.println (" L=>" + tuple);
 			}
 			else
@@ -89,7 +129,7 @@ public class SoccerLindaRouter extends LindaRouter
 		// Tuples from global to local: the commands to this robot, and the referee (broadcast)
 		else if (tuple.key.equals (Tuple.EXECUTION) || tuple.key.equals (SoccerTuple.REFEREE))
 		{
-			lindalocal.write (tuple);
+			later (() -> lindalocal.write (tuple));
 			if (debug) System.out.println (" L=>" + tuple);
 		}
 		else
