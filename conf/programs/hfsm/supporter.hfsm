@@ -1,0 +1,21 @@
+{
+  "name": "supporter",
+  "machine": {
+    "name": "supporter",
+    "id": 0,
+    "x": 0,
+    "y": 0,
+    "meta": true,
+    "initial": "GoToPos",
+    "initialId": 1,
+    "states": [
+      {
+        "name": "GoToPos",
+        "id": 1,
+        "x": -144,
+        "y": -139,
+        "code": "local pos = chaos.getRolePos ()\nchaos.setDesiredPos(pos.x, pos.y, 0)\nchaos.setBehavior(\"goToPos\")\n\n"
+      }
+    ]
+  }
+}

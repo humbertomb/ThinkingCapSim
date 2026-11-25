@@ -1,0 +1,104 @@
+{
+  "name": "roles",
+  "machine": {
+    "name": "roles",
+    "id": 0,
+    "x": 0,
+    "y": 0,
+    "meta": true,
+    "initial": "Attacker",
+    "initialId": 1,
+    "states": [
+      {
+        "name": "Attacker",
+        "id": 1,
+        "x": -230,
+        "y": -166,
+        "transitions": [
+          {
+            "name": "RoleDefender",
+            "id": 4,
+            "x": -87,
+            "y": -252,
+            "to": "Defender",
+            "toId": 2,
+            "test": "if chaos.getRole () == chaos.ROLE_DEFENDER then\n\treturn true\nend\nreturn false"
+          },
+          {
+            "name": "RoleSupporter",
+            "id": 8,
+            "x": -166,
+            "y": -49,
+            "to": "Supporter",
+            "toId": 3,
+            "test": "if chaos.getRole () == chaos.ROLE_SUPPORTER then\n\treturn true\nend\nreturn false"
+          }
+        ],
+        "meta": true,
+        "extern": true,
+        "path": "./conf/programs/hfsm/attacker.hfsm",
+        "states": []
+      },
+      {
+        "name": "Defender",
+        "id": 2,
+        "x": 174,
+        "y": -176,
+        "transitions": [
+          {
+            "name": "RoleSupporter",
+            "id": 5,
+            "x": 120,
+            "y": -1,
+            "to": "Supporter",
+            "toId": 3,
+            "test": "if chaos.getRole () == chaos.ROLE_SUPPORTER then\n\treturn true\nend\nreturn false"
+          },
+          {
+            "name": "RoleAttacker",
+            "id": 7,
+            "x": -90,
+            "y": -145,
+            "to": "Attacker",
+            "toId": 1,
+            "test": "if chaos.getRole () == chaos.ROLE_ATTACKER then\n\treturn true\nend\nreturn false"
+          }
+        ],
+        "meta": true,
+        "extern": true,
+        "path": "./conf/programs/hfsm/defender.hfsm",
+        "states": []
+      },
+      {
+        "name": "Supporter",
+        "id": 3,
+        "x": -28,
+        "y": 125,
+        "transitions": [
+          {
+            "name": "RoleAttacker",
+            "id": 6,
+            "x": -254,
+            "y": 37,
+            "to": "Attacker",
+            "toId": 1,
+            "test": "if chaos.getRole () == chaos.ROLE_ATTACKER then\n\treturn true\nend\nreturn false"
+          },
+          {
+            "name": "RoleDefender",
+            "id": 9,
+            "x": -1,
+            "y": -53,
+            "to": "Defender",
+            "toId": 2,
+            "test": "if chaos.getRole () == chaos.ROLE_DEFENDER then\n\treturn true\nend\nreturn false"
+          }
+        ],
+        "meta": true,
+        "extern": true,
+        "path": "./conf/programs/hfsm/supporter.hfsm",
+        "states": []
+      }
+    ]
+  }
+}
