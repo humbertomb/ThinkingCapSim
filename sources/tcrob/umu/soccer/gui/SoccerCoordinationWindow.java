@@ -183,7 +183,7 @@ public class SoccerCoordinationWindow extends JFrame
 				Long				t = times.get (i);
 				boolean				old = (t == null) || ((now - t.longValue ()) > OLD_MS);
 
-				if (old || (c.ballanchor <= SoccerRoles.BALL_ANCHOR))		continue;
+				if (old || c.penalized || (c.ballanchor <= SoccerRoles.BALL_ANCHOR))		continue;
 
 				double[]			p = mm (c.x, c.y), q = mm (c.ballx, c.bally);
 
@@ -216,6 +216,7 @@ public class SoccerCoordinationWindow extends JFrame
 				model.addRawText (x + r, y + r, c.robot, Color.WHITE);
 				// the part: the goalkeeper is always one, and one that has said nothing lately has none
 				String		part = goalies.contains (c.robot) ? "KEEPER" : ((a != null) ? a.role.name () : null);
+				if ((part != null) && c.penalized)		part += " (OUT)";
 				if (part != null)
 					model.addRawText (x + r, y - r - 120.0, part, ROLE_COLOR);
 			}

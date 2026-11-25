@@ -150,6 +150,11 @@
               "symbol": "COORDINATION",
               "itemClass": "tcrob.umu.soccer.linda.ItemCoordination",
               "method": "notify_coordination"
+            },
+            {
+              "symbol": "REFEREE",
+              "itemClass": "tcrob.umu.soccer.linda.ItemReferee",
+              "method": "notify_referee"
             }
           ]
         }
@@ -323,6 +328,11 @@
               "symbol": "COORDINATION",
               "itemClass": "tcrob.umu.soccer.linda.ItemCoordination",
               "method": "notify_coordination"
+            },
+            {
+              "symbol": "REFEREE",
+              "itemClass": "tcrob.umu.soccer.linda.ItemReferee",
+              "method": "notify_referee"
             }
           ]
         }
@@ -496,6 +506,11 @@
               "symbol": "COORDINATION",
               "itemClass": "tcrob.umu.soccer.linda.ItemCoordination",
               "method": "notify_coordination"
+            },
+            {
+              "symbol": "REFEREE",
+              "itemClass": "tcrob.umu.soccer.linda.ItemReferee",
+              "method": "notify_referee"
             }
           ]
         }
@@ -669,6 +684,11 @@
               "symbol": "COORDINATION",
               "itemClass": "tcrob.umu.soccer.linda.ItemCoordination",
               "method": "notify_coordination"
+            },
+            {
+              "symbol": "REFEREE",
+              "itemClass": "tcrob.umu.soccer.linda.ItemReferee",
+              "method": "notify_referee"
             }
           ]
         }
@@ -842,6 +862,11 @@
               "symbol": "COORDINATION",
               "itemClass": "tcrob.umu.soccer.linda.ItemCoordination",
               "method": "notify_coordination"
+            },
+            {
+              "symbol": "REFEREE",
+              "itemClass": "tcrob.umu.soccer.linda.ItemReferee",
+              "method": "notify_referee"
             }
           ]
         }
@@ -1015,6 +1040,11 @@
               "symbol": "COORDINATION",
               "itemClass": "tcrob.umu.soccer.linda.ItemCoordination",
               "method": "notify_coordination"
+            },
+            {
+              "symbol": "REFEREE",
+              "itemClass": "tcrob.umu.soccer.linda.ItemReferee",
+              "method": "notify_referee"
             }
           ]
         }
@@ -1188,6 +1218,11 @@
               "symbol": "COORDINATION",
               "itemClass": "tcrob.umu.soccer.linda.ItemCoordination",
               "method": "notify_coordination"
+            },
+            {
+              "symbol": "REFEREE",
+              "itemClass": "tcrob.umu.soccer.linda.ItemReferee",
+              "method": "notify_referee"
             }
           ]
         }
@@ -1361,6 +1396,11 @@
               "symbol": "COORDINATION",
               "itemClass": "tcrob.umu.soccer.linda.ItemCoordination",
               "method": "notify_coordination"
+            },
+            {
+              "symbol": "REFEREE",
+              "itemClass": "tcrob.umu.soccer.linda.ItemReferee",
+              "method": "notify_referee"
             }
           ]
         }

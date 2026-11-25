@@ -35,6 +35,9 @@ public class ItemCoordination extends Item implements Serializable
 	public double					bally;
 	public double					ballanchor;					// how well anchored the ball is [0..1] (0: not seen, or seen too long ago)
 
+	public boolean					penalized;					// whether the referee has it out of the game (PENALIZED)
+	public long						penalizedAt	= -1;			// and since when, in the time of the match as the referee says it [ms] (-1: it is not)
+
 	// Constructors
 	public ItemCoordination ()
 	{
@@ -66,10 +69,18 @@ public class ItemCoordination extends Item implements Serializable
 		this.ballanchor	= anchor;
 	}
 
+	/** Whether the referee has the robot out of the game, and since when (the time of the match, ms). */
+	public void setPenalized (boolean penalized, long at)
+	{
+		this.penalized		= penalized;
+		this.penalizedAt	= penalized ? at : -1;
+	}
+
 	public String toString ()
 	{
 		return robot + " (" + team + ") at (" + f (x) + ", " + f (y) + ") +-(" + f (sx) + ", " + f (sy) + ")"
-			   + ", ball at (" + f (ballx) + ", " + f (bally) + ") anchor " + f (ballanchor);
+			   + ", ball at (" + f (ballx) + ", " + f (bally) + ") anchor " + f (ballanchor)
+			   + (penalized ? ", PENALIZED since " + penalizedAt + " ms" : "");
 	}
 
 	static private String f (double v)

@@ -32,6 +32,13 @@ import tcrob.umu.soccer.linda.ItemRole.PlayerRole;
  *     defence and the other players, and about a metre from the ball.</li>
  * </ul>
  *
+ * A player the referee has out of the game (penalized) takes no part in the
+ * play, but it still takes a part, so that the others take the rest: the
+ * first one penalized is the SUPPORTER and the second one the DEFENDER (a
+ * third one, the ATTACKER), with no position. The players in the game take
+ * the parts left in the same way: the defence first, if it is left, then the
+ * attacker, then the supporter.
+ *
  * The goalkeepers take no part. The work is done in the field of the team
  * (its own net at -y) and the positions are given back in the world, as the
  * messages are.
@@ -42,6 +49,9 @@ public class SoccerRoles
 	static public final double		AREA_MARGIN		= 0.15;		// how far out of the penalty area the defence keeps [m]
 	static public final double		FIELD_MARGIN	= 0.25;		// how far inside the lines the supporter keeps [m]
 	static public final double		SUPPORT_DIST	= 1.0;		// how far from the ball the supporter would rather be [m]
+
+	/** The parts the players out of the game take, in the order they went out. */
+	static public final PlayerRole[]	PENALIZED_PARTS	= { PlayerRole.SUPPORTER, PlayerRole.DEFENDER, PlayerRole.ATTACKER };
 
 	static protected final double	FX		= Localisation.FIELD_X_SIZE / 2000.0;		// half the width of the field [m]
 	static protected final double	FY		= Localisation.FIELD_Y_SIZE / 2000.0;		// half the length [m]
@@ -75,7 +85,7 @@ public class SoccerRoles
 		ItemCoordination	best = null;
 
 		for (ItemCoordination c : said)
-			if ((c != null) && (c.ballanchor > BALL_ANCHOR))
+			if ((c != null) && !c.penalized && (c.ballanchor > BALL_ANCHOR))		// one out of the game is not looking at it
 				if ((best == null) || (uncertainty (c) < uncertainty (best)))		best = c;
 		return best;
 	}
@@ -98,31 +108,50 @@ public class SoccerRoles
 		double[]					ball = field (ballx, bally, red);
 		double[]					def;
 
+		List<ItemCoordination>		gone = new ArrayList<ItemCoordination> ();		// the ones out of the game
+		List<PlayerRole>			parts = new ArrayList<PlayerRole> (Arrays.asList (PlayerRole.DEFENDER, PlayerRole.ATTACKER, PlayerRole.SUPPORTER));
+
 		for (ItemCoordination c : players)
 			if ((c != null) && (c.robot != null))
 			{
-				left.add (c);
+				if (c.penalized)		gone.add (c);
+				else					left.add (c);
 				at.put (c.robot, field (c.x, c.y, red));
 			}
+
+		// the ones out of the game, in the order they went out: the parts the others will not play
+		gone.sort ((a, b) -> (a.penalizedAt != b.penalizedAt) ? Long.compare (a.penalizedAt, b.penalizedAt) : a.robot.compareTo (b.robot));
+		for (int i = 0; i < gone.size (); i++)
+		{
+			PlayerRole		r = (i < PENALIZED_PARTS.length) ? PENALIZED_PARTS[i] : PlayerRole.SUPPORTER;
+
+			out.put (gone.get (i).robot, new Assignment (gone.get (i).robot, r));
+			parts.remove (r);
+		}
+
 		if (left.isEmpty ())					return out;
 		left.sort ((a, b) -> a.robot.compareTo (b.robot));						// the same order for every robot that works it out
 
-		// the defence: half way between the ball and the own net, out of the area
+		// the defence, if it is left: half way between the ball and the own net, out of the area
 		def		= defence (ball);
-		ItemCoordination	d = nearest (left, at, def);
-		left.remove (d);
-		out.put (d.robot, positioned (d.robot, PlayerRole.DEFENDER, def, red));
-
-		// the attacker, and the supporters, by how near the ball they are
-		left.sort ((a, b) -> Double.compare (dist (at.get (a.robot), ball), dist (at.get (b.robot), ball)));
 		List<double[]>		taken = new ArrayList<double[]> ();
 		taken.add (ball);
-		taken.add (def);
+		if (parts.remove (PlayerRole.DEFENDER))
+		{
+			ItemCoordination	d = nearest (left, at, def);
+			left.remove (d);
+			out.put (d.robot, positioned (d.robot, PlayerRole.DEFENDER, def, red));
+			taken.add (def);
+		}
+
+		// the attacker, if it is left, and the supporters, by how near the ball they are
+		left.sort ((a, b) -> Double.compare (dist (at.get (a.robot), ball), dist (at.get (b.robot), ball)));
+		boolean			attacker = parts.remove (PlayerRole.ATTACKER);
 		for (int i = 0; i < left.size (); i++)
 		{
 			ItemCoordination	c = left.get (i);
 
-			if (i == 0)
+			if ((i == 0) && attacker)
 			{
 				out.put (c.robot, new Assignment (c.robot, PlayerRole.ATTACKER));
 				taken.add (at.get (c.robot));

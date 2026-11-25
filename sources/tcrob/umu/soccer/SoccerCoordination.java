@@ -52,6 +52,8 @@ public class SoccerCoordination extends Planner
 	protected double				ballAnchor;				// and how well anchored [0..1]
 	protected boolean				red;					// whether it plays in the RED team
 	protected long					csent;					// when the robot last told its team [ms]
+	protected boolean				penalized;				// whether the referee has it out of the game
+	protected long					penalizedAt	= -1;		// and since when, in the time of the match [ms]
 	protected long					rsent;					// when the controller was last told its part [ms]
 
 	// What the team says, and the parts worked out of it
@@ -140,6 +142,7 @@ public class SoccerCoordination extends Planner
 				c.setBall (pos.x () + ballRho * Math.cos (pos.alpha + ballTheta),
 						   pos.y () + ballRho * Math.sin (pos.alpha + ballTheta),
 						   ballAnchor);
+			c.setPenalized (penalized, penalizedAt);
 			c.set (System.currentTimeMillis ());
 		}
 		linda.write (new Tuple (SoccerTuple.COORDINATION, c));
@@ -200,6 +203,37 @@ public class SoccerCoordination extends Planner
 	{
 		dispose_window (win);
 		win		= null;
+	}
+
+	/**
+	 * What the referee says, for whether it has this robot out of the game, as
+	 * the controller reads it (SoccerHfsmController.notify_referee): PENALIZED
+	 * for this robot, by name, puts it out, from the time of the match it is
+	 * said; what is said of the others or of the whole game does not bring it
+	 * back while the game goes on, and anything else said to it, or the game
+	 * leaving PLAYING, does.
+	 */
+	public synchronized void notify_referee (String space, tcrob.umu.soccer.linda.ItemReferee item)
+	{
+		if (item == null)			return;
+
+		String		me = getConfig ().robot ();
+		boolean		mine = (item.player < 0) || (item.robot == null) || (me == null)
+						   || item.robot.equals (me) || item.robot.startsWith (me + " ");
+
+		if (!mine)																	;
+		else if (item.state == tcrob.umu.soccer.linda.ItemReferee.GameStates.PENALIZED)
+		{
+			if (!penalized)			penalizedAt = item.time;
+			penalized	= true;
+		}
+		else if ((item.player < 0) && penalized && (item.state == tcrob.umu.soccer.linda.ItemReferee.GameStates.PLAYING))
+			;																		// the game goes on without this robot
+		else
+		{
+			penalized	= false;
+			penalizedAt	= -1;
+		}
 	}
 
 	/** What a robot of the team says. */
