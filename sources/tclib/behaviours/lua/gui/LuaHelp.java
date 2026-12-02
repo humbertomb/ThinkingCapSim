@@ -198,6 +198,11 @@ public class LuaHelp
 		{ "getRolePos", "", "Where the part this robot plays has it be: <span class=\"mono\">x</span> and <span class=\"mono\">y</span> "
 					+ "in mm, in the field, as the coordination of the robot says it; <span class=\"mono\">valid</span> is false when "
 					+ "the part has no position (the attacker, which goes for the ball)." },
+		{ "getMateRole", "mate", "The part one of the two mates of this robot plays (<span class=\"mono\">mate</span> 1 or 2; the goalkeeper "
+					+ "is not one): one of the ROLE_ constants, or nil when it has said nothing lately." },
+		{ "getMatePos", "mate", "Where one of the two mates (1 or 2) says it is: <span class=\"mono\">x</span> and <span class=\"mono\">y</span> "
+					+ "in mm, in the field, and <span class=\"mono\">quality</span>, how good that position is [0..1]; "
+					+ "<span class=\"mono\">valid</span> is false (and quality 0) when it has said nothing lately." },
 		{ "bookBall", "", "Asks the team for the ball, and says whether it was given." },
 		{ "haveBookedBall", "", "Whether this robot has the ball booked." },
 		{ "releaseBookedBall", "", "Gives the ball back to the team." },

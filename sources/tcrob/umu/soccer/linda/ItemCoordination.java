@@ -30,6 +30,7 @@ public class ItemCoordination extends Item implements Serializable
 	public double					y;
 	public double					sx;							// and how sure it is of it: the standard deviations of x and y [m]
 	public double					sy;
+	public double					quality;					// how good the position is, as the localisation has it [0..1]
 
 	public double					ballx;						// where it sees the ball, in the world [m]
 	public double					bally;

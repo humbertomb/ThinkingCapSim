@@ -9,7 +9,7 @@ import java.util.*;
 import tclib.utils.pos.Position;
 import tcrob.umu.soccer.gm.Localisation;
 import tcrob.umu.soccer.linda.ItemCoordination;
-import tcrob.umu.soccer.linda.ItemRole.PlayerRole;
+import tcrob.umu.soccer.linda.ItemRoles.PlayerRole;
 
 /**
  * The dynamic assignment of the parts of the players of a team, from what

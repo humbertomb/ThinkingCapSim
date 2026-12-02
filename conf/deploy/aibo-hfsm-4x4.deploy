@@ -54,9 +54,9 @@
               "method": "notify_navigation"
             },
             {
-              "symbol": "ROLE",
-              "itemClass": "tcrob.umu.soccer.linda.ItemRole",
-              "method": "notify_role"
+              "symbol": "ROLES",
+              "itemClass": "tcrob.umu.soccer.linda.ItemRoles",
+              "method": "notify_roles"
             }
           ]
         },
@@ -232,9 +232,9 @@
               "method": "notify_navigation"
             },
             {
-              "symbol": "ROLE",
-              "itemClass": "tcrob.umu.soccer.linda.ItemRole",
-              "method": "notify_role"
+              "symbol": "ROLES",
+              "itemClass": "tcrob.umu.soccer.linda.ItemRoles",
+              "method": "notify_roles"
             }
           ]
         },
@@ -410,9 +410,9 @@
               "method": "notify_navigation"
             },
             {
-              "symbol": "ROLE",
-              "itemClass": "tcrob.umu.soccer.linda.ItemRole",
-              "method": "notify_role"
+              "symbol": "ROLES",
+              "itemClass": "tcrob.umu.soccer.linda.ItemRoles",
+              "method": "notify_roles"
             }
           ]
         },
@@ -588,9 +588,9 @@
               "method": "notify_navigation"
             },
             {
-              "symbol": "ROLE",
-              "itemClass": "tcrob.umu.soccer.linda.ItemRole",
-              "method": "notify_role"
+              "symbol": "ROLES",
+              "itemClass": "tcrob.umu.soccer.linda.ItemRoles",
+              "method": "notify_roles"
             }
           ]
         },
@@ -766,9 +766,9 @@
               "method": "notify_navigation"
             },
             {
-              "symbol": "ROLE",
-              "itemClass": "tcrob.umu.soccer.linda.ItemRole",
-              "method": "notify_role"
+              "symbol": "ROLES",
+              "itemClass": "tcrob.umu.soccer.linda.ItemRoles",
+              "method": "notify_roles"
             }
           ]
         },
@@ -944,9 +944,9 @@
               "method": "notify_navigation"
             },
             {
-              "symbol": "ROLE",
-              "itemClass": "tcrob.umu.soccer.linda.ItemRole",
-              "method": "notify_role"
+              "symbol": "ROLES",
+              "itemClass": "tcrob.umu.soccer.linda.ItemRoles",
+              "method": "notify_roles"
             }
           ]
         },
@@ -1122,9 +1122,9 @@
               "method": "notify_navigation"
             },
             {
-              "symbol": "ROLE",
-              "itemClass": "tcrob.umu.soccer.linda.ItemRole",
-              "method": "notify_role"
+              "symbol": "ROLES",
+              "itemClass": "tcrob.umu.soccer.linda.ItemRoles",
+              "method": "notify_roles"
             }
           ]
         },
@@ -1300,9 +1300,9 @@
               "method": "notify_navigation"
             },
             {
-              "symbol": "ROLE",
-              "itemClass": "tcrob.umu.soccer.linda.ItemRole",
-              "method": "notify_role"
+              "symbol": "ROLES",
+              "itemClass": "tcrob.umu.soccer.linda.ItemRoles",
+              "method": "notify_roles"
             }
           ]
         },

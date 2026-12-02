@@ -144,12 +144,14 @@ public class SoccerHfsmController extends HFSMController
 
 	/** Where the localisation (SoccerLocalization) makes the robot to be, as it is, to the scripts (chaos.getCurrentPos). */
 	/** The part the robot is to play in its team, as its coordination says. */
-	public void notify_role (String space, tcrob.umu.soccer.linda.ItemRole item)
+	public void notify_roles (String space, tcrob.umu.soccer.linda.ItemRoles item)
 	{
 		if ((item == null) || (chaos == null))		return;
 
-		chaos.role (item.role);
-		chaos.rolePos (item.x, item.y, item.positioned);
+		chaos.role (item.ownRole);
+		chaos.rolePos (item.ownPosX, item.ownPosY, item.ownPositioned);
+		chaos.mate (1, item.mate1Role, item.mate1PosX, item.mate1PosY, item.mate1PosQ);
+		chaos.mate (2, item.mate2Role, item.mate2PosX, item.mate2PosY, item.mate2PosQ);
 	}
 
 	public void notify_navigation (String space, ItemNavigation item)

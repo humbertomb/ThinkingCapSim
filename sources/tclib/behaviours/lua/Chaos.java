@@ -82,9 +82,9 @@ public class Chaos implements LuaBridge
 	/**
 	 * The parts a robot can play in its team (chaos.getRole), as
 	 * constants of the table: ROLE_ATTACKER, ROLE_SUPPORTER and ROLE_DEFENDER,
-	 * each worth its place in {@link tcrob.umu.soccer.linda.ItemRole.PlayerRole}.
+	 * each worth its place in {@link tcrob.umu.soccer.linda.ItemRoles.PlayerRole}.
 	 */
-	static public final tcrob.umu.soccer.linda.ItemRole.PlayerRole[]	ROLES	= tcrob.umu.soccer.linda.ItemRole.PlayerRole.values ();
+	static public final tcrob.umu.soccer.linda.ItemRoles.PlayerRole[]	ROLES	= tcrob.umu.soccer.linda.ItemRoles.PlayerRole.values ();
 	static public final String		ROLE_		= "ROLE_";
 
 	// What the robot knows
@@ -94,8 +94,10 @@ public class Chaos implements LuaBridge
 	protected Position				desired		= new Position ();		// where it has been told to go
 	protected Position				start		= new Position ();		// where it starts (m, rad): its position at a kick-off
 	protected Position				ballvel		= new Position ();		// how fast the ball goes (m/s)
-	protected volatile tcrob.umu.soccer.linda.ItemRole.PlayerRole	role	= tcrob.umu.soccer.linda.ItemRole.PlayerRole.ATTACKER;	// the part it plays
+	protected volatile tcrob.umu.soccer.linda.ItemRoles.PlayerRole	role	= tcrob.umu.soccer.linda.ItemRoles.PlayerRole.ATTACKER;	// the part it plays
 	protected Position				rolepos		= new Position ();		// where the part it plays has it be (m, in the field of its team)
+	protected volatile tcrob.umu.soccer.linda.ItemRoles.PlayerRole[]	materole	= new tcrob.umu.soccer.linda.ItemRoles.PlayerRole[2];	// the parts of its two mates (null: not known)
+	protected Position[]			matepos		= { new Position (), new Position () };	// and where they say they are (m, in the field of its team), with its quality
 	protected volatile ItemReferee	referee;							// the last thing the referee said, null while nothing
 	protected volatile ItemReferee.GameStates	gstate;					// the state of the game for this robot (null: the one the referee last said)
 
@@ -265,8 +267,8 @@ public class Chaos implements LuaBridge
 
 	public void ballVelocity (double vx, double vy)				{ ballvel.set (vx, vy); }
 	/** The part the robot plays in its team (ATTACKER when none is said). */
-	public void role (tcrob.umu.soccer.linda.ItemRole.PlayerRole r)	{ role = (r != null) ? r : tcrob.umu.soccer.linda.ItemRole.PlayerRole.ATTACKER; }
-	public tcrob.umu.soccer.linda.ItemRole.PlayerRole role ()	{ return role; }
+	public void role (tcrob.umu.soccer.linda.ItemRoles.PlayerRole r)	{ role = (r != null) ? r : tcrob.umu.soccer.linda.ItemRoles.PlayerRole.ATTACKER; }
+	public tcrob.umu.soccer.linda.ItemRoles.PlayerRole role ()	{ return role; }
 	/** Where the part it plays has the robot be (in the world, m), which the scripts read with chaos.getRolePos (in the field of its team). */
 	public void rolePos (double x, double y)						{ rolePos (x, y, true); }
 	/** The same, saying whether the part has a position at all (the attacker has none: it goes for the ball). */
@@ -276,6 +278,23 @@ public class Chaos implements LuaBridge
 		{
 			rolepos.set (tcrob.umu.soccer.SoccerTeam.field (new Position (x, y, 0.0), red));
 			rolepos.valid	= valid;
+		}
+	}
+
+	/**
+	 * One of its two mates (1 or 2): its part (null: not known) and where it says
+	 * it is (in the world, m) and how good that is [0..1], which the scripts read
+	 * with chaos.getMateRole and chaos.getMatePos (in the field of its team).
+	 */
+	public void mate (int i, tcrob.umu.soccer.linda.ItemRoles.PlayerRole r, double x, double y, double q)
+	{
+		if ((i < 1) || (i > 2))				return;
+		materole[i - 1]	= r;
+		synchronized (matepos[i - 1])
+		{
+			matepos[i - 1].set (tcrob.umu.soccer.SoccerTeam.field (new Position (x, y, 0.0), red));
+			matepos[i - 1].quality	= (r != null) ? Math.max (0.0, Math.min (1.0, q)) : 0.0;
+			matepos[i - 1].valid	= (r != null);
 		}
 	}
 
@@ -385,6 +404,22 @@ public class Chaos implements LuaBridge
 	 * be put right -- and the function is told every time ({@link LuaFunction#complain}),
 	 * so that the monitor of the program marks the variable that got the nil.
 	 */
+	/** Which mate a script asks for (1 or 2), as an index (0, 1), or -1 when it is not one, said once. */
+	protected int mateIndex (LuaFunction f, Object[] args)
+	{
+		Object		a = LuaFunction.arg (args, 0);
+		Double		d = Lua.tonumber (a);
+
+		if ((d != null) && ((d.doubleValue () == 1.0) || (d.doubleValue () == 2.0)))		return d.intValue () - 1;
+
+		String		what = f.name () + " was given " + Lua.tostring (a) + " and ignored: it wants 1 or 2, the mate";
+
+		f.complain (what);
+		if (warned.add (f.name () + "/" + Lua.tostring (a)))
+			System.out.println ("  [CHAOS] " + what);
+		return -1;
+	}
+
 	protected int index (LuaFunction f, Object[] args)
 	{
 		Object		a = LuaFunction.arg (args, 0);
@@ -717,6 +752,41 @@ public class Chaos implements LuaBridge
 					t.set ("x", Double.valueOf (rolepos.x () * MM));
 					t.set ("y", Double.valueOf (rolepos.y () * MM));
 					t.set ("valid", Boolean.valueOf (rolepos.valid));
+				}
+				return t;
+			}
+		});
+
+		// the part of a mate (chaos.getMateRole (1) or (2)): one of the ROLE_ constants,
+		// or nil when it is not known (it has said nothing lately)
+		c.set ("getMateRole", new LuaFunction ("chaos.getMateRole")
+		{
+			public Object call (Object[] args)
+			{
+				int			i = mateIndex (this, args);
+				tcrob.umu.soccer.linda.ItemRoles.PlayerRole	r = (i >= 0) ? materole[i] : null;
+
+				return (r != null) ? Double.valueOf (r.ordinal ()) : null;
+			}
+		});
+
+		// where a mate says it is (chaos.getMatePos (1) or (2)), in the field of the
+		// team, in mm, with how good that is: quality [0..1], 0 and valid false when
+		// it is not known
+		c.set ("getMatePos", new LuaFunction ("chaos.getMatePos")
+		{
+			public Object call (Object[] args)
+			{
+				int			i = mateIndex (this, args);
+				LuaTable	t = new LuaTable ();
+
+				if (i < 0)							return null;
+				synchronized (matepos[i])
+				{
+					t.set ("x", Double.valueOf (matepos[i].x () * MM));
+					t.set ("y", Double.valueOf (matepos[i].y () * MM));
+					t.set ("quality", Double.valueOf (matepos[i].quality));
+					t.set ("valid", Boolean.valueOf (matepos[i].valid));
 				}
 				return t;
 			}

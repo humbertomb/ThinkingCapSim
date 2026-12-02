@@ -10,7 +10,7 @@ import tc.shared.linda.*;
 import tc.shared.lps.lpo.LPO;
 import tclib.utils.pos.Position;
 import tcrob.umu.soccer.linda.ItemCoordination;
-import tcrob.umu.soccer.linda.ItemRole;
+import tcrob.umu.soccer.linda.ItemRoles;
 import tcrob.umu.soccer.linda.SoccerTuple;
 
 /**
@@ -28,7 +28,8 @@ import tcrob.umu.soccer.linda.SoccerTuple;
  * ({@link tcrob.umu.soccer.gui.SoccerCoordinationWindow}).
  *
  * It also tells the controller of the robot, as often, the part it is to play
- * in the team and where it is to be to play it (ROLE, {@link ItemRole}),
+ * in the team and where it is to be to play it, and the part of each of its
+ * two mates and where they say they are (ROLES, {@link ItemRoles}),
  * which it takes from the assignment of the parts of the whole team that it
  * works out from what they all say ({@link SoccerRoles}). The goalkeepers
  * (KEEPERS, "BLUE-4, RED-4" when nothing is said, as for the referee) take
@@ -138,6 +139,7 @@ public class SoccerCoordination extends Planner
 			c	= new ItemCoordination ();
 			c.setRobot (getConfig ().robot (), red ? SoccerTeam.RED : SoccerTeam.BLUE);
 			c.setPosition (pos.x (), pos.y (), sx, sy);
+			c.quality	= pos.quality;
 			if (ballSeen)
 				c.setBall (pos.x () + ballRho * Math.cos (pos.alpha + ballTheta),
 						   pos.y () + ballRho * Math.sin (pos.alpha + ballTheta),
@@ -254,8 +256,8 @@ public class SoccerCoordination extends Planner
 	 * team believes in (the last one for a while when no one sees it, the
 	 * centre of the field when there has been none), and the field players
 	 * (the goalkeepers left out) given their parts. The robot itself is told
-	 * its own (ROLE), unless it is a goalkeeper or it has not said where it is
-	 * yet; the window is told all of them.
+	 * its own and its two mates' (ROLES), unless it is a goalkeeper or it has
+	 * not said where it is yet; the window is told all of them.
 	 */
 	protected void roles (long now)
 	{
@@ -287,7 +289,21 @@ public class SoccerCoordination extends Planner
 
 		SoccerRoles.Assignment	mine = parts.get (me);
 		if (mine == null)							return;		// a goalkeeper, or it has not said where it is yet
-		linda.write (new Tuple (SoccerTuple.ROLE, mine.positioned ? new ItemRole (mine.role, mine.x, mine.y, now)
-																	: new ItemRole (mine.role, now)));
+
+		ItemRoles			r = new ItemRoles ();
+		int					n = 0;
+
+		if (mine.positioned)						r.setOwn (mine.role, mine.x, mine.y);
+		else										r.setOwn (mine.role);
+
+		// the mates: the other field players that said where they are lately, by name
+		for (ItemCoordination c : players)			// in the order of the names (said is sorted)
+		{
+			if (c.robot.equals (me) || (n >= 2))	continue;
+			SoccerRoles.Assignment	a = parts.get (c.robot);
+			r.setMate (++n, c.robot, (a != null) ? a.role : null, c.x, c.y, c.quality);
+		}
+		r.set (now);
+		linda.write (new Tuple (SoccerTuple.ROLES, r));
 	}
 }
