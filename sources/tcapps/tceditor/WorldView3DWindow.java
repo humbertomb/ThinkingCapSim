@@ -345,7 +345,7 @@ public class WorldView3DWindow extends JFrame
 
 		for (Robot3D r : robots)		s = Math.min (s, r.nameFit ());
 		nameScale	= s;
-		for (Robot3D r : robots)		if (r.name () != null)		r.name ().setScale (s);
+		for (Robot3D r : robots)		r.setNameScale (s);
 		for (FloorName fn : labels)		if (fn != null)				fn.setScale (s);
 		if (world3d != null)			for (FloorName fn : world3d.names ())		fn.setScale (s);
 	}
@@ -935,6 +935,13 @@ public class WorldView3DWindow extends JFrame
 		robots.get (index).move (data, new Point3 (data.real_x, data.real_y, 0.0), data.fork, data.real_a, pans, tilts);
 
 		bodies.get (index).step (pans, tilts, vel);
+	}
+
+	/** What is said of a robot under its name (the part it plays, say); null for nothing. */
+	public void setRobotCaption (int index, String text)
+	{
+		if ((index < 0) || (index >= robots.size ()))		return;
+		robots.get (index).setCaption (text);
 	}
 
 	public void clearRobots ()

@@ -43,6 +43,12 @@ public class Robot3D extends BranchGroup
 	protected Vector3d				lpos;
 	protected FloorName				label;				// robot name on the floor under the robot (null when unnamed)
 	protected boolean				nameShown		= true;
+	protected FloorName				caption;			// what is said of the robot, under its name (null: nothing)
+	protected String				captionText;
+	protected double				px, py;				// where the robot is (for the caption)
+	/** The colour of the caption: a lighter blue than the one of the name. */
+	static public final Color3f		C_CAPTION		= new Color3f (0.25f, 0.45f, 0.95f);
+	static public final int			CAPTION_SIZE	= 110;	// a little smaller than the name
 	protected double				across;				// how big the robot is seen from above (m)
 	static public final double		LABEL_GAP		= 0.25;	// m between the top of the object and its name
 	static public final double		LABEL_HEIGHT	= 2.2;	// m above the floor when the model height is unknown
@@ -112,6 +118,8 @@ public class Robot3D extends BranchGroup
 			label.place (pt.x (), pt.y (), 0.0);
 			addChild (label);
 		}
+		px	= pt.x ();
+		py	= pt.y ();
 
 		// Create sensors structures
 		sonars	= new Range3D (rdesc.sonfeat, rdesc.CONESON, Color3D.yellow, rdesc.MAXSONAR);
@@ -139,13 +147,54 @@ public class Robot3D extends BranchGroup
 		return (label != null) ? label.fit (across) : 1.0;
 	}
 
-	/** Whether the name of the robot is drawn on the floor. */
+	/** Whether the name of the robot is drawn on the floor (and its caption under it). */
 	public void showName (boolean show)
 	{
 		if ((label == null) || (nameShown == show))		return;
 		nameShown	= show;
 		if (show)		addChild (label);
 		else			label.detach ();
+		if (caption != null)
+		{
+			if (show)	addChild (caption);
+			else		caption.detach ();
+		}
+	}
+
+	/** The size of letter of the name of the robot, and of its caption (see FloorName.setScale). */
+	public void setNameScale (double s)
+	{
+		if (label != null)		label.setScale (s);
+		if (caption != null)	{ caption.setScale (s);	placeCaption (); }
+	}
+
+	/**
+	 * What is said of the robot (the part it plays in a team, say), written on the
+	 * floor under its name, in a lighter blue; null or empty for nothing. Only a
+	 * robot with a name has a caption.
+	 */
+	public void setCaption (String text)
+	{
+		if ((text != null) && (text.trim ().length () == 0))		text = null;
+		if ((label == null) || java.util.Objects.equals (text, captionText))		return;
+		captionText	= text;
+		if (caption != null)		caption.detach ();
+		caption		= null;
+		if (text == null)			return;
+		caption		= new FloorName (text, C_CAPTION, CAPTION_SIZE);
+		caption.setScale (label.getScale ());
+		placeCaption ();
+		if (nameShown)				addChild (caption);
+	}
+
+	public String getCaption ()						{ return captionText; }
+
+	/** The caption just under the name, centred as it is. */
+	protected void placeCaption ()
+	{
+		if ((caption == null) || (label == null))		return;
+		double	s = label.getScale ();
+		caption.place (px, py - s * (0.5 * label.height () + 0.5 * caption.height () + 0.1 * label.height ()), 0.0);
 	}
 
 	// Instance methods
@@ -177,6 +226,9 @@ public class Robot3D extends BranchGroup
 			lift.setTransform (tlift);
 		}
 		if (label != null)		label.place (pt.x (), pt.y (), 0.0);
+		px	= pt.x ();
+		py	= pt.y ();
+		placeCaption ();
 		
 		if (sonarActive)		sonars.move (data.sonars, pt, a);
 		if (irActive)		irs.move (data.irs, pt, a);

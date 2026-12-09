@@ -93,6 +93,8 @@ public class SimulatorWindow extends JFrame implements WorldCanvas.Listener, Sim
 	 * where the simulation has them, and a hand may move them there.
 	 */
 	protected List<double[]>		aobjectsPoses	= new ArrayList<double[]> ();
+	/** What is said of each robot under its name in the 3D view, by name (see setRobotCaption). */
+	protected final transient java.util.Map<String, String>	captions	= new java.util.concurrent.ConcurrentHashMap<String, String> ();
 	protected Sequence				lastTasks;				// last task set edited (shown again when the dialog reopens)
 
 	protected boolean				showPath;				// draw the route every robot has taken
@@ -112,6 +114,7 @@ public class SimulatorWindow extends JFrame implements WorldCanvas.Listener, Sim
 		String			name;			// robot identifier (null when the simulator did not give one)
 		RobotData		data;			// last data received (null until the first update)
 		int				index3d	= -1;	// index in the 3D view (-1: not added yet)
+		String			caption;		// what the 3D view says of it under its name now (null: nothing)
 
 		/** Where it has been, in order, and which of those are stamped with a pose. */
 		List<Pose>		trail	= new ArrayList<Pose> ();
@@ -626,6 +629,19 @@ public class SimulatorWindow extends JFrame implements WorldCanvas.Listener, Sim
 		updateExecutionState ();
 	}
 
+	/**
+	 * What the 3D view says of a robot under its name (the part it plays in a
+	 * team, say), in a lighter blue; null or empty for nothing. The simulator
+	 * itself says nothing: whoever knows something of the robots (a window that
+	 * listens to their Linda spaces) says it, from any thread.
+	 */
+	public void setRobotCaption (String robot, String text)
+	{
+		if (robot == null)												return;
+		if ((text == null) || (text.trim ().length () == 0))			captions.remove (robot);
+		else															captions.put (robot, text.trim ());
+	}
+
 	/** Stops the modules and Linda servers of the running robots. */
 	/** Whether every robot of an execution is set up (see ExecArch.isReady). */
 	static private boolean allReady (List<ExecArch> execs)
@@ -660,6 +676,7 @@ public class SimulatorWindow extends JFrame implements WorldCanvas.Listener, Sim
 		if (simulator != null)		simulator.dispose ();		// stops the refresh and object threads
 		simulator	= null;
 		synchronized (robots) { robots.clear (); }
+		captions.clear ();
 		synchronized (objects) { objects.clear (); }
 		view3d.clearRobots ();
 		view3d.clearObjects ();
@@ -1017,7 +1034,14 @@ public class SimulatorWindow extends JFrame implements WorldCanvas.Listener, Sim
 			for (RobotView rv : robots)
 			{
 				if (rv.data == null)		continue;
-				if (rv.index3d < 0)		rv.index3d = view3d.addRobot (rv.rdesc, rv.sdesc, rv.data.real_x, rv.data.real_y, rv.data.real_a, rv.name);
+				if (rv.index3d < 0)		{ rv.index3d = view3d.addRobot (rv.rdesc, rv.sdesc, rv.data.real_x, rv.data.real_y, rv.data.real_a, rv.name);	rv.caption = null; }
+				// and what is said of it, under its name
+				String	cap = (rv.name != null) ? captions.get (rv.name) : null;
+				if (!java.util.Objects.equals (cap, rv.caption))
+				{
+					view3d.setRobotCaption (rv.index3d, cap);
+					rv.caption	= cap;
+				}
 				// with its cameras turned as the simulation has them (pan, tilt)
 				int		ri = robots.indexOf (rv);
 				view3d.updateRobot (rv.index3d, rv.data, simulator.cameraPans (ri), simulator.cameraTilts (ri), simulator.commands (ri));

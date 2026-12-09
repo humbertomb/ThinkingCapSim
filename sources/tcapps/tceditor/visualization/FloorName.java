@@ -35,10 +35,20 @@ public class FloorName extends BranchGroup
 	protected double				scale	= 1.0;			// the size of letter: how much the text as written is shrunk
 	protected double				x, y, z;				// where it lies
 
+	/** The colour of a name. */
+	static public final Color3f		C_NAME	= new Color3f (0.1f, 0.1f, 0.6f);
+	static public final int			SIZE	= 140;				// the size of the letters, as written
+
 	/** @param name  what is written */
 	public FloorName (String name)
 	{
-		Text2D		text = new Text2D (name, new Color3f (0.1f, 0.1f, 0.6f), "Application", 140, java.awt.Font.BOLD);
+		this (name, C_NAME, SIZE);
+	}
+
+	/** What is written, in a colour and a size of letter of its own (a caption under a name, say). */
+	public FloorName (String name, Color3f color, int letters)
+	{
+		Text2D		text = new Text2D (name, color, "Application", letters, java.awt.Font.BOLD);
 		double[]	size = size (text);
 
 		setCapability (BranchGroup.ALLOW_DETACH);
@@ -77,6 +87,9 @@ public class FloorName extends BranchGroup
 	}
 
 	public double getScale ()						{ return scale; }
+
+	/** How tall the text is as written (m): scaled, it is that times {@link #getScale}. */
+	public double height ()							{ return h; }
 
 	/** Centred under (x, y), on the floor at height z. */
 	public void place (double x, double y, double z)

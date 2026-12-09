@@ -197,6 +197,12 @@ public class View3DController
 		if (view3d != null)		view3d.updateRobot (index, data, pans, tilts, vel);
 	}
 
+	/** What is said of a robot under its name (the part it plays, say); null for nothing. */
+	public void setRobotCaption (int index, String text)
+	{
+		if (view3d != null)		view3d.setRobotCaption (index, text);
+	}
+
 	public void clearRobots ()
 	{
 		if (view3d != null)		view3d.clearRobots ();
