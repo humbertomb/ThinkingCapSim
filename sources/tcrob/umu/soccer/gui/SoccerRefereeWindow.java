@@ -67,6 +67,8 @@ public class SoccerRefereeWindow extends JFrame implements Supervisor.Listener
 	protected JLabel				countdown;					// the seconds left of INITIAL, READY and SET, at the right of the clock
 	protected Penalties				penalties;					// the robots penalised and what they have left, at the left of the clock
 	protected JTextArea				ticker;
+	protected JPanel				top;						// the scoreboard and the clocks
+	protected JScrollPane			scroll;						// the ticker
 	protected Timer					timer;
 	protected int					shown;						// how many decisions the ticker has
 
@@ -142,13 +144,13 @@ public class SoccerRefereeWindow extends JFrame implements Supervisor.Listener
 		clocks.add (state, BorderLayout.NORTH);
 		clocks.add (row, BorderLayout.CENTER);
 
-		JPanel		top = new JPanel (new BorderLayout ());
+		top		= new JPanel (new BorderLayout ());
 
 		top.setBackground (C_BOARD);
 		top.add (board, BorderLayout.CENTER);
 		top.add (clocks, BorderLayout.SOUTH);
 
-		JScrollPane	scroll = new JScrollPane (ticker);
+		scroll	= new JScrollPane (ticker);
 
 		scroll.setBorder (BorderFactory.createEmptyBorder ());
 		scroll.setPreferredSize (new Dimension (640, 190));
@@ -170,6 +172,30 @@ public class SoccerRefereeWindow extends JFrame implements Supervisor.Listener
 		});
 		timer.setRepeats (true);
 		timer.start ();
+	}
+
+	/**
+	 * Placed at (x, y) and made h tall, the room that it gains or loses all the
+	 * ticker's: the scoreboard and the clocks stay as they are. On the screen,
+	 * as far as it fits.
+	 */
+	public void placeAt (int x, int y, int h)
+	{
+		java.awt.Rectangle	screen = java.awt.GraphicsEnvironment.getLocalGraphicsEnvironment ().getMaximumWindowBounds ();
+		int					hmin = getHeight () - scroll.getHeight () + 60;			// a few lines of the ticker, at least
+
+		// the scoreboard and the clocks as tall as they are now; the ticker, what is left
+		top.setPreferredSize (top.getSize ());
+		getContentPane ().remove (top);
+		getContentPane ().remove (scroll);
+		getContentPane ().add (top, BorderLayout.NORTH);
+		getContentPane ().add (scroll, BorderLayout.CENTER);
+
+		h	= Math.max (hmin, Math.min (h, screen.height));
+		y	= Math.max (screen.y, Math.min (y, screen.y + screen.height - h));
+		x	= Math.max (screen.x, Math.min (x, screen.x + screen.width - getWidth ()));
+		setBounds (x, y, getWidth (), h);
+		getContentPane ().validate ();
 	}
 
 	/** Against the bottom left of the window that runs the simulation, on the screen if it fits. */

@@ -78,6 +78,7 @@ public final class SoccerMatchWindow extends SimulatorWindow
 	protected boolean				shown;					// the 3D view was shown (closing it ends the match)
 	protected boolean				finished;				// the referee said FINISHED
 	protected boolean				ended;					// end () was done
+	protected boolean				refereePlaced;			// the window of the referee was put beside the 3D view
 	protected int					lastRed = -1, lastBlue = -1;
 	protected final transient java.util.Set<ExecArch>	listened = new java.util.HashSet<ExecArch> ();	// robots whose parts are listened to
 
@@ -135,6 +136,34 @@ public final class SoccerMatchWindow extends SimulatorWindow
 		w.toFront ();
 	}
 
+	/**
+	 * The window of the referee, once it is open, to the right of the 3D view,
+	 * level with its top and as tall as it (the ticker taking what it gains), the
+	 * two of them centred on the screen as far as they fit.
+	 */
+	protected void placeReferee ()
+	{
+		if (refereePlaced)			return;
+		java.awt.Window				v = null;
+		SoccerRefereeWindow			rw = null;
+
+		for (java.awt.Window win : java.awt.Window.getWindows ())
+		{
+			if (!win.isVisible ())		continue;
+			if (win instanceof tcapps.tceditor.WorldView3DWindow)		v = win;
+			if (win instanceof SoccerRefereeWindow)					rw = (SoccerRefereeWindow) win;
+		}
+		if ((v == null) || (rw == null))		return;
+		refereePlaced	= true;
+
+		Rectangle	scr = v.getGraphicsConfiguration ().getBounds ();
+		int			w = v.getWidth () + rw.getWidth ();
+		int			x = scr.x + Math.max (0, (scr.width - w) / 2);
+		v.setLocation (x, v.getY ());
+		rw.placeAt (v.getX () + v.getWidth (), v.getY (), v.getHeight ());
+		v.toFront ();
+	}
+
 	/** The referee of the match, once it runs (null until then, or when there is none). */
 	public SoccerRefereeSimul referee ()
 	{
@@ -158,6 +187,7 @@ public final class SoccerMatchWindow extends SimulatorWindow
 		}
 
 		listenRoles ();
+		placeReferee ();
 		if (!started && ready)
 		{
 			command (ItemExecution.START);
