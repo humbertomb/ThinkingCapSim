@@ -49,8 +49,8 @@ public class Robot3D extends BranchGroup
 	protected FloorRing				marker;				// a ring on the floor round the robot (null: none)
 	protected Color3f				markerColor;
 	/** The radius of the ring round a robot, as a share of how big it is seen from above (and at least {@link #MARKER_MIN}). */
-	static public final double		MARKER_SHARE	= 0.75;
-	static public final double		MARKER_MIN		= 0.2;		// m
+	static public final double		MARKER_SHARE	= 0.375;
+	static public final double		MARKER_MIN		= 0.1;		// m
 	static public final double		MARKER_WIDTH	= 0.025;	// m, the line of the ring
 	/** The colour of the caption: a lighter blue than the one of the name. */
 	static public final Color3f		C_CAPTION		= new Color3f (0.25f, 0.45f, 0.95f);
