@@ -41,7 +41,7 @@ import javax.swing.JComboBox;
 import javax.swing.JFileChooser;
 import javax.swing.JFrame;
 import javax.swing.JLabel;
-import javax.swing.JList;
+import javax.swing.JComponent;
 import javax.swing.JMenu;
 import javax.swing.JMenuBar;
 import javax.swing.JMenuItem;
@@ -83,7 +83,9 @@ import tcrob.umu.soccer.gui.SoccerMatchWindow;
  * names, RED-1 ..., or else by their descriptions, aibo-red.robot ...), with
  * their modules as they are there but for the debug settings ({@link #DEBUG_KEYS}),
  * all turned off. The world of the deployment and its referee
- * ({@link SoccerRefereeSimul}), when it has one, go with the team.
+ * ({@link SoccerRefereeSimul}), when it has one, go with the team. Every match
+ * of a league is played on one field: the world of the first deployment a team
+ * was taken from (said under the drop area, and kept with the league).
  *
  * A team may also be dropped as the folder a student hands in, with the
  * behaviours, the machines of states and the deployment the student changed
@@ -162,8 +164,14 @@ public final class SoccerChampionship extends JFrame
 
 		public String toString ()
 		{
-			return name + "  (" + robots.size () + " robots, " + color + " of " + ((folder != null) ? folder.folder ().getName () + "/" : "")
-						+ ((source != null) ? source.getName () : "?") + ")";
+			return name + "  (" + robots.size () + " robots, " + color + " of " + deployName () + ")";
+		}
+
+		/** What the team was taken from: the folder of the student, or the deployment. */
+		public String deployName ()
+		{
+			if (folder != null)		return folder.folder ().getName () + "/";
+			return (source != null) ? source.getName () : "?";
 		}
 	}
 
@@ -207,7 +215,10 @@ public final class SoccerChampionship extends JFrame
 	protected JLabel						dropLabel;
 	protected JComboBox<String>				colorBox;
 	protected JTextField					nameField;
-	protected JList<Team>					teamList;
+	protected JTable						teamTable;					// the teams, one a row (see TeamModel)
+	protected TeamModel						teamModel;
+	protected JLabel						worldLabel;					// the field of the league, under the drop area
+	protected String						world;						// the field of the league: the world of the first deployment taken (null: none yet)
 	protected MatchModel					matchModel;
 	protected JTable						matchTable;
 	protected JSpinner						durationSpinner;
@@ -238,12 +249,19 @@ public final class SoccerChampionship extends JFrame
 		north.add (buildToolBar (), BorderLayout.NORTH);
 		north.add (buildTeamBar (), BorderLayout.CENTER);
 
-		teamList	= new JList<Team> (teams);
-		teamList.setSelectionMode (ListSelectionModel.MULTIPLE_INTERVAL_SELECTION);
-		teamList.setToolTipText ("Teams added. Select one for the reference of an evaluation, two for a match; Delete removes the selected ones");
-		teamList.getInputMap ().put (KeyStroke.getKeyStroke (KeyEvent.VK_DELETE, 0), "removeTeams");
-		teamList.getInputMap ().put (KeyStroke.getKeyStroke (KeyEvent.VK_BACK_SPACE, 0), "removeTeams");
-		teamList.getActionMap ().put ("removeTeams", new javax.swing.AbstractAction ()
+		teamModel	= new TeamModel ();
+		teamTable	= new JTable (teamModel);
+		teamTable.setSelectionMode (ListSelectionModel.MULTIPLE_INTERVAL_SELECTION);
+		teamTable.getTableHeader ().setReorderingAllowed (false);
+		teamTable.setFillsViewportHeight (true);
+		teamTable.getColumnModel ().getColumn (TeamModel.C_PLAYERS).setPreferredWidth (55);
+		teamTable.getColumnModel ().getColumn (TeamModel.C_PLAYERS).setMaxWidth (70);
+		teamTable.getColumnModel ().getColumn (TeamModel.C_COLOR).setPreferredWidth (50);
+		teamTable.getColumnModel ().getColumn (TeamModel.C_COLOR).setMaxWidth (70);
+		teamTable.setToolTipText ("Teams added. Select one for the reference of an evaluation, two for a match; Delete removes the selected ones");
+		teamTable.getInputMap (JComponent.WHEN_ANCESTOR_OF_FOCUSED_COMPONENT).put (KeyStroke.getKeyStroke (KeyEvent.VK_DELETE, 0), "removeTeams");
+		teamTable.getInputMap (JComponent.WHEN_ANCESTOR_OF_FOCUSED_COMPONENT).put (KeyStroke.getKeyStroke (KeyEvent.VK_BACK_SPACE, 0), "removeTeams");
+		teamTable.getActionMap ().put ("removeTeams", new javax.swing.AbstractAction ()
 		{
 			private static final long serialVersionUID = 1L;
 			public void actionPerformed (java.awt.event.ActionEvent e)		{ removeTeams (); }
@@ -252,7 +270,7 @@ public final class SoccerChampionship extends JFrame
 		removeItem	= new JMenuItem ("Remove");
 		removeItem.addActionListener (_ -> removeTeams ());
 		popup.add (removeItem);
-		teamList.addMouseListener (new MouseAdapter ()
+		teamTable.addMouseListener (new MouseAdapter ()
 		{
 			public void mousePressed (MouseEvent e)		{ popup (e); }
 			public void mouseReleased (MouseEvent e)	{ popup (e); }
@@ -260,9 +278,9 @@ public final class SoccerChampionship extends JFrame
 			private void popup (MouseEvent e)
 			{
 				if (!e.isPopupTrigger ())		return;
-				int		i = teamList.locationToIndex (e.getPoint ());
-				if ((i >= 0) && !teamList.isSelectedIndex (i))		teamList.setSelectedIndex (i);
-				if (!teamList.isSelectionEmpty ())					popup.show (teamList, e.getX (), e.getY ());
+				int		i = teamTable.rowAtPoint (e.getPoint ());
+				if ((i >= 0) && !teamTable.isRowSelected (i))		teamTable.setRowSelectionInterval (i, i);
+				if (teamTable.getSelectedRowCount () > 0)			popup.show (teamTable, e.getX (), e.getY ());
 			}
 		});
 		JButton		remove = removeButton = new JButton ("Remove");
@@ -271,7 +289,7 @@ public final class SoccerChampionship extends JFrame
 		JPanel		left = new JPanel (new BorderLayout ());
 		JPanel		lbar = new JPanel (new FlowLayout (FlowLayout.RIGHT, 4, 2));
 		lbar.add (remove);
-		left.add (new JScrollPane (teamList), BorderLayout.CENTER);
+		left.add (new JScrollPane (teamTable), BorderLayout.CENTER);
 		left.add (lbar, BorderLayout.SOUTH);
 		left.setBorder (BorderFactory.createTitledBorder ("Teams"));
 
@@ -289,9 +307,13 @@ public final class SoccerChampionship extends JFrame
 		JScrollPane	right = new JScrollPane (matchTable);
 		right.setBorder (BorderFactory.createTitledBorder ("Matches"));
 
+		// the teams and the matches, as wide the one as the other
+		left.setPreferredSize (new Dimension (480, 400));
+		right.setPreferredSize (new Dimension (480, 400));
+		left.setMinimumSize (new Dimension (150, 100));
+		right.setMinimumSize (new Dimension (150, 100));
 		JSplitPane	split = new JSplitPane (JSplitPane.HORIZONTAL_SPLIT, left, right);
-		split.setResizeWeight (0.3);
-		split.setDividerLocation (300);
+		split.setResizeWeight (0.5);
 
 		statusLabel	= new JLabel (" ");
 		statusLabel.setBorder (BorderFactory.createEmptyBorder (3, 6, 3, 6));
@@ -358,7 +380,14 @@ public final class SoccerChampionship extends JFrame
 		{
 			public void mouseClicked (MouseEvent e)		{ chooseDeployment (); }
 		});
-		p.add (dropLabel, BorderLayout.CENTER);
+		worldLabel	= new JLabel (" ", SwingConstants.CENTER);
+		worldLabel.setBorder (BorderFactory.createEmptyBorder (3, 0, 0, 0));
+		worldLabel.setFont (worldLabel.getFont ().deriveFont (java.awt.Font.PLAIN));
+		JPanel		drop = new JPanel (new BorderLayout ());
+		drop.add (dropLabel, BorderLayout.CENTER);
+		drop.add (worldLabel, BorderLayout.SOUTH);
+		p.add (drop, BorderLayout.CENTER);
+		updateWorld ();
 
 		JPanel		east = new JPanel (new FlowLayout (FlowLayout.RIGHT, 6, 0));
 		colorBox	= new JComboBox<String> (new String[] { SoccerTeam.RED, SoccerTeam.BLUE });
@@ -576,6 +605,7 @@ public final class SoccerChampionship extends JFrame
 		}
 		else
 			teams.addElement (t);
+		if ((world == null) && (t.world != null))		{ world = t.world;	updateWorld (); }
 		changed ();
 		nameField.setText ("");
 		if (t.folder != null)
@@ -591,7 +621,7 @@ public final class SoccerChampionship extends JFrame
 	/** Removes the teams selected, with their matches and the files this session put together for them. */
 	public void removeTeams ()
 	{
-		List<Team>	sel = new ArrayList<Team> (teamList.getSelectedValuesList ());
+		List<Team>	sel = selectedTeams ();
 		List<Match>	gone = new ArrayList<Match> ();
 		int			done = 0;
 
@@ -709,7 +739,7 @@ public final class SoccerChampionship extends JFrame
 	public void generate ()
 	{
 		List<Team>	all = new ArrayList<Team> ();
-		List<Team>	sel = teamList.getSelectedValuesList ();
+		List<Team>	sel = selectedTeams ();
 		List<Match>	l = new ArrayList<Match> ();
 
 		for (int i = 0; i < teams.size (); i++)		all.add (teams.get (i));
@@ -785,7 +815,7 @@ public final class SoccerChampionship extends JFrame
 
 		List<String>	warnings = new ArrayList<String> ();
 		int				round = played % PORT_ROUNDS;
-		DeployArch		d = matchDeployment (m.home, m.away, GLOBAL_PORT + round, LOCAL_PORT + round * PORTS_MATCH, ((Number) durationSpinner.getValue ()).intValue (), warnings);
+		DeployArch		d = matchDeployment (world, m.home, m.away, GLOBAL_PORT + round, LOCAL_PORT + round * PORTS_MATCH, ((Number) durationSpinner.getValue ()).intValue (), warnings);
 		if (!warnings.isEmpty () && sequence)
 		{
 			failed (m, String.join ("; ", warnings));
@@ -985,24 +1015,24 @@ public final class SoccerChampionship extends JFrame
 	}
 
 	/**
-	 * The deployment of a match, after aibo-hfsm-4x4.deploy: the world of the home
-	 * team (or of the away team, or {@link #DEFAULT_WORLD}), a global Linda space,
+	 * The deployment of a match, after aibo-hfsm-4x4.deploy: the field of the
+	 * league (or else the world of the home team, or of the away team, or
+	 * {@link #DEFAULT_WORLD}), a global Linda space,
 	 * the home team as the RED team and the away team as the BLUE one, every robot
 	 * on a local Linda space of its own, and the referee (of the home team, or of
 	 * the away team, or a new one) with the names of the teams and of their robots
 	 * and the duration of the match. What may not come out right is said in
 	 * <code>warnings</code>.
 	 */
-	static public DeployArch matchDeployment (Team home, Team away, int globalPort, int localPort, int duration, List<String> warnings)
+	static public DeployArch matchDeployment (String field, Team home, Team away, int globalPort, int localPort, int duration, List<String> warnings)
 	{
 		DeployArch			d = new DeployArch ();
 		Set<String>			names = new LinkedHashSet<String> ();
 		List<String>		red, blue;
 		DeployArch.Module	ref;
 
-		d.setWorldFile ((home.world != null) ? home.world : (away.world != null) ? away.world : DEFAULT_WORLD);
-		if ((home.world != null) && (away.world != null) && !home.world.equals (away.world))
-			warnings.add ("The teams come from different worlds: the match is played in " + home.world + ".");
+		// the field of the league, whatever world each team comes from
+		d.setWorldFile ((field != null) ? field : (home.world != null) ? home.world : (away.world != null) ? away.world : DEFAULT_WORLD);
 		d.globalLinda	= new DeployArch.Linda ("localhost", globalPort, true);
 		red		= addTeam (d, home, SoccerTeam.RED, localPort, names, warnings);
 		blue	= addTeam (d, away, SoccerTeam.BLUE, localPort + red.size (), names, warnings);
@@ -1122,6 +1152,7 @@ public final class SoccerChampionship extends JFrame
 		public int					version		= 1;
 		public String				mode;
 		public int					duration;
+		public String				world;						// the field of the league (null: the world of its first team)
 		public List<TeamFile>		teams		= new ArrayList<TeamFile> ();
 		public List<MatchFile>		matches		= new ArrayList<MatchFile> ();
 	}
@@ -1246,7 +1277,7 @@ public final class SoccerChampionship extends JFrame
 	public void newLeague ()
 	{
 		if (busy () || !confirmDiscard ())		return;
-		setLeague (new ArrayList<Team> (), new ArrayList<Match> (), Mode.CHAMPIONSHIP, tc.modules.Supervisor.DURATION, null);
+		setLeague (new ArrayList<Team> (), new ArrayList<Match> (), Mode.CHAMPIONSHIP, tc.modules.Supervisor.DURATION, null, null);
 		status ("New league");
 	}
 
@@ -1341,6 +1372,7 @@ public final class SoccerChampionship extends JFrame
 					if (to.exists ())		SoccerTeamFolder.delete (to);		// what an earlier team of the name left
 					t.folder.copyTo (to);
 					rebase (t, from.getPath (), t.folder.staging ().getPath ());
+					world	= SoccerTeamFolder.rebase (world, from.getPath (), t.folder.staging ().getPath ());
 				}
 				kept.add (to.getName ());
 				tf.folder		= t.folder.folder ().getPath ();
@@ -1355,6 +1387,7 @@ public final class SoccerChampionship extends JFrame
 			tf.robots	= t.robots;
 			lf.teams.add (tf);
 		}
+		lf.world	= world;
 		for (Match m : matches)
 		{
 			MatchFile	mf = new MatchFile ();
@@ -1428,6 +1461,7 @@ public final class SoccerChampionship extends JFrame
 							// the league moved: its files say where they were
 							SoccerTeamFolder.rewrite (at, tf.stagingAbs, at.getPath ());
 							rebase (t, tf.stagingAbs, at.getPath ());
+							lf.world	= SoccerTeamFolder.rebase (lf.world, tf.stagingAbs, at.getPath ());
 						}
 					}
 					if (byName.containsKey (t.name.toLowerCase (Locale.ROOT)))
@@ -1457,7 +1491,11 @@ public final class SoccerChampionship extends JFrame
 					m.deployment	= (mf.deployment != null) ? new File (mf.deployment) : null;
 					ms.add (m);
 				}
-			setLeague (ts, ms, md, (lf.duration > 0) ? lf.duration : tc.modules.Supervisor.DURATION, f);
+			// the field it was played on, or the world of its first team (a league of before)
+			String		w = lf.world;
+			if ((w == null) || !new File (w).isFile ())
+				for (Team t : ts)		if (t.world != null)		{ w = t.world;	break; }
+			setLeague (ts, ms, md, (lf.duration > 0) ? lf.duration : tc.modules.Supervisor.DURATION, f, w);
 			status ("League " + f.getName () + " loaded: " + ts.size () + " teams, " + ms.size () + " matches");
 		} catch (Exception e)
 		{
@@ -1470,10 +1508,12 @@ public final class SoccerChampionship extends JFrame
 	}
 
 	/** Puts a league on the window. */
-	protected void setLeague (List<Team> ts, List<Match> ms, Mode md, int duration, File f)
+	protected void setLeague (List<Team> ts, List<Match> ms, Mode md, int duration, File f, String field)
 	{
 		teams.clear ();
 		for (Team t : ts)		teams.addElement (t);
+		world		= field;
+		updateWorld ();
 		matches		= ms;
 		mode		= md;
 		JToggleButton	b = modeButtons.get (md);
@@ -1530,6 +1570,65 @@ public final class SoccerChampionship extends JFrame
 	/* ------------------------------------------------------------------ */
 	/* Table of matches                                                    */
 	/* ------------------------------------------------------------------ */
+
+	/** The teams, as the table of teams has them: name, players, colour and what they were taken from. */
+	protected class TeamModel extends AbstractTableModel implements javax.swing.event.ListDataListener
+	{
+		private static final long		serialVersionUID = 1L;
+
+		static public final int		C_NAME = 0, C_PLAYERS = 1, C_COLOR = 2, C_DEPLOY = 3;
+		private final String[]		COLS = { "Team", "Players", "Color", "Deploy" };
+
+		TeamModel ()										{ teams.addListDataListener (this); }
+
+		public int		getRowCount ()						{ return teams.size (); }
+		public int		getColumnCount ()					{ return COLS.length; }
+		public String	getColumnName (int c)				{ return COLS[c]; }
+		public Class<?>	getColumnClass (int c)				{ return (c == C_PLAYERS) ? Integer.class : String.class; }
+
+		public Object getValueAt (int r, int c)
+		{
+			Team	t = teams.get (r);
+
+			switch (c)
+			{
+			case C_NAME:		return t.name;
+			case C_PLAYERS:		return t.robots.size ();
+			case C_COLOR:		return t.color;
+			default:			return t.deployName ();
+			}
+		}
+
+		public void intervalAdded (javax.swing.event.ListDataEvent e)		{ fireTableDataChanged (); }
+		public void intervalRemoved (javax.swing.event.ListDataEvent e)		{ fireTableDataChanged (); }
+		public void contentsChanged (javax.swing.event.ListDataEvent e)		{ fireTableDataChanged (); }
+	}
+
+	/** The teams selected in the table, in its order. */
+	protected List<Team> selectedTeams ()
+	{
+		List<Team>	l = new ArrayList<Team> ();
+
+		for (int r : teamTable.getSelectedRows ())
+			if ((r >= 0) && (r < teams.size ()))		l.add (teams.get (r));
+		return l;
+	}
+
+	/** The field of the league said under the drop area. */
+	protected void updateWorld ()
+	{
+		if (worldLabel == null)		return;
+		if (world == null)
+		{
+			worldLabel.setText ("Field: the world of the first deployment taken");
+			worldLabel.setToolTipText (null);
+		}
+		else
+		{
+			worldLabel.setText ("Field: " + new File (world).getName ());
+			worldLabel.setToolTipText ("Every match is played on " + world);
+		}
+	}
 
 	protected class MatchModel extends AbstractTableModel
 	{
