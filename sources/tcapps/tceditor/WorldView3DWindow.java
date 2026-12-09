@@ -961,6 +961,12 @@ public class WorldView3DWindow extends JFrame
 	 */
 	public void setFloorText (String key, String text, java.awt.Color color, double x, double y, double w, double h)
 	{
+		setFloorText (key, text, color, x, y, w, h, 0.0);
+	}
+
+	/** The same, turned about its centre by an angle (rad, counterclockwise): w is then along the text, h across it. */
+	public void setFloorText (String key, String text, java.awt.Color color, double x, double y, double w, double h, double angle)
+	{
 		tcapps.tceditor.visualization.FloorName	old = floorTexts.remove (key);
 
 		if (old != null)		old.detach ();
@@ -976,6 +982,7 @@ public class WorldView3DWindow extends JFrame
 		tcapps.tceditor.visualization.FloorName	t = new tcapps.tceditor.visualization.FloorName (text.trim (),
 				new javax.vecmath.Color3f (color), tcapps.tceditor.visualization.FloorName.SIZE);
 		t.setScale (t.fitBox (w, h));
+		t.setAngle (angle);
 		t.place (x, y, 0.0);
 		floorTextsBranch.addChild (t);
 		floorTexts.put (key, t);

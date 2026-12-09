@@ -34,6 +34,7 @@ public class FloorName extends BranchGroup
 	protected double				w, h;					// the text as written (m)
 	protected double				scale	= 1.0;			// the size of letter: how much the text as written is shrunk
 	protected double				x, y, z;				// where it lies
+	protected double				angle;					// how it is turned about its centre (rad, 0: read along x)
 
 	/** The colour of a name. */
 	static public final Color3f		C_NAME	= new Color3f (0.1f, 0.1f, 0.6f);
@@ -101,11 +102,21 @@ public class FloorName extends BranchGroup
 	/** Centred under (x, y), on the floor at height z. */
 	public void place (double x, double y, double z)
 	{
+		double	c = Math.cos (angle), s = Math.sin (angle), cx = scale * w / 2.0, cy = scale * h / 2.0;
+
 		this.x	= x;	this.y	= y;	this.z	= z;
 		t.setIdentity ();
+		t.rotZ (angle);
 		t.setScale (scale);
-		t.setTranslation (new Vector3d (x - scale * w / 2.0, y - scale * h / 2.0, z + Z));
+		t.setTranslation (new Vector3d (x - (c * cx - s * cy), y - (s * cx + c * cy), z + Z));	// its centre at (x, y), however it is turned
 		tg.setTransform (t);
+	}
+
+	/** Turned about its centre (rad, counterclockwise; 0: read along x), where it is. */
+	public void setAngle (double angle)
+	{
+		this.angle	= angle;
+		place (x, y, z);
 	}
 
 	/** How wide and how tall a flat text is drawn (m), from its bounds; zeros when it cannot be told. */

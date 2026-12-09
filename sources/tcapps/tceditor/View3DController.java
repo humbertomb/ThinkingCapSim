@@ -215,6 +215,12 @@ public class View3DController
 		if (view3d != null)		view3d.setFloorText (key, text, color, x, y, w, h);
 	}
 
+	/** The same, turned about its centre (rad, counterclockwise): w along the text, h across it. */
+	public void setFloorText (String key, String text, java.awt.Color color, double x, double y, double w, double h, double angle)
+	{
+		if (view3d != null)		view3d.setFloorText (key, text, color, x, y, w, h, angle);
+	}
+
 	public void clearFloorTexts ()
 	{
 		if (view3d != null)		view3d.clearFloorTexts ();

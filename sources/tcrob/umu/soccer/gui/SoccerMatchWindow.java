@@ -80,8 +80,8 @@ public final class SoccerMatchWindow extends SimulatorWindow
 	protected boolean				ended;					// end () was done
 	protected boolean				refereePlaced;			// the window of the referee was put beside the 3D view
 	protected boolean				namesWritten;			// the names of the teams are on the field
-	/** How much of the band beyond each end of the field the name of its team takes (of its width, of its depth). */
-	static public final double		NAME_WIDTH	= 0.8, NAME_DEPTH	= 0.6;
+	/** How much of the band by the side line the name of a team takes: of its half of the field along it, and of the band across it (its letters). */
+	static public final double		NAME_LENGTH	= 0.9, NAME_DEPTH	= 0.7;
 	protected int					lastRed = -1, lastBlue = -1;
 	protected final transient java.util.Set<ExecArch>	listened = new java.util.HashSet<ExecArch> ();	// robots whose parts are listened to
 
@@ -168,9 +168,10 @@ public final class SoccerMatchWindow extends SimulatorWindow
 	}
 
 	/**
-	 * The names of the teams written on the grass, each one in the band beyond
-	 * the end of its half (behind its net), in its colour, to be read from above
-	 * (see SoccerRefereeSimul.nameBand), once the referee knows the world.
+	 * The names of the teams written on the grass, in the band beyond the side line
+	 * on the left as seen from the blue net, each one along its half of the field,
+	 * its base towards the line, in its colour, to be read from above (see
+	 * SoccerRefereeSimul.nameBand), once the referee knows the world.
 	 */
 	protected void writeNames (SoccerRefereeSimul ref)
 	{
@@ -179,7 +180,7 @@ public final class SoccerMatchWindow extends SimulatorWindow
 		{
 			double[]	b = ref.nameBand (t);
 			if (b == null)			return;				// the world is not known yet (or says nothing of it)
-			view3d.setFloorText ("team" + t, ref.teamName (t), ref.teamColor (t), b[0], b[1], NAME_WIDTH * b[2], NAME_DEPTH * b[3]);
+			view3d.setFloorText ("team" + t, ref.teamName (t), ref.teamColor (t), b[0], b[1], NAME_LENGTH * b[2], NAME_DEPTH * b[3], b[4]);
 		}
 		namesWritten	= true;
 	}
