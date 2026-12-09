@@ -95,6 +95,8 @@ public class SimulatorWindow extends JFrame implements WorldCanvas.Listener, Sim
 	protected List<double[]>		aobjectsPoses	= new ArrayList<double[]> ();
 	/** What is said of each robot under its name in the 3D view, by name (see setRobotCaption). */
 	protected final transient java.util.Map<String, String>	captions	= new java.util.concurrent.ConcurrentHashMap<String, String> ();
+	/** The ring on the floor round each robot in the 3D view, by name, by its colour (see setRobotMarker). */
+	protected final transient java.util.Map<String, java.awt.Color>	markers	= new java.util.concurrent.ConcurrentHashMap<String, java.awt.Color> ();
 	protected Sequence				lastTasks;				// last task set edited (shown again when the dialog reopens)
 
 	protected boolean				showPath;				// draw the route every robot has taken
@@ -115,6 +117,7 @@ public class SimulatorWindow extends JFrame implements WorldCanvas.Listener, Sim
 		RobotData		data;			// last data received (null until the first update)
 		int				index3d	= -1;	// index in the 3D view (-1: not added yet)
 		String			caption;		// what the 3D view says of it under its name now (null: nothing)
+		java.awt.Color	marker;			// the ring the 3D view draws round it now (null: none)
 
 		/** Where it has been, in order, and which of those are stamped with a pose. */
 		List<Pose>		trail	= new ArrayList<Pose> ();
@@ -642,6 +645,18 @@ public class SimulatorWindow extends JFrame implements WorldCanvas.Listener, Sim
 		else															captions.put (robot, text.trim ());
 	}
 
+	/**
+	 * A ring on the floor round a robot in the 3D view, unfilled, in a colour (the
+	 * part it plays, say); null for none. It may be called from any thread: the
+	 * view takes it the next time it is brought up to date.
+	 */
+	public void setRobotMarker (String robot, java.awt.Color color)
+	{
+		if (robot == null)			return;
+		if (color == null)			markers.remove (robot);
+		else						markers.put (robot, color);
+	}
+
 	/** Stops the modules and Linda servers of the running robots. */
 	/** Whether every robot of an execution is set up (see ExecArch.isReady). */
 	static private boolean allReady (List<ExecArch> execs)
@@ -704,6 +719,7 @@ public class SimulatorWindow extends JFrame implements WorldCanvas.Listener, Sim
 		simulator	= null;
 		synchronized (robots) { robots.clear (); }
 		captions.clear ();
+		markers.clear ();
 		synchronized (objects) { objects.clear (); }
 		view3d.clearRobots ();
 		view3d.clearObjects ();
@@ -1061,13 +1077,19 @@ public class SimulatorWindow extends JFrame implements WorldCanvas.Listener, Sim
 			for (RobotView rv : robots)
 			{
 				if (rv.data == null)		continue;
-				if (rv.index3d < 0)		{ rv.index3d = view3d.addRobot (rv.rdesc, rv.sdesc, rv.data.real_x, rv.data.real_y, rv.data.real_a, rv.name);	rv.caption = null; }
+				if (rv.index3d < 0)		{ rv.index3d = view3d.addRobot (rv.rdesc, rv.sdesc, rv.data.real_x, rv.data.real_y, rv.data.real_a, rv.name);	rv.caption = null;	rv.marker = null; }
 				// and what is said of it, under its name
 				String	cap = (rv.name != null) ? captions.get (rv.name) : null;
 				if (!java.util.Objects.equals (cap, rv.caption))
 				{
 					view3d.setRobotCaption (rv.index3d, cap);
 					rv.caption	= cap;
+				}
+				java.awt.Color	mk = (rv.name != null) ? markers.get (rv.name) : null;
+				if (!java.util.Objects.equals (mk, rv.marker))
+				{
+					view3d.setRobotMarker (rv.index3d, mk);
+					rv.marker	= mk;
 				}
 				// with its cameras turned as the simulation has them (pan, tilt)
 				int		ri = robots.indexOf (rv);

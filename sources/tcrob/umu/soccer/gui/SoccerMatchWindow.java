@@ -56,6 +56,8 @@ public final class SoccerMatchWindow extends SimulatorWindow
 
 	/** How often the referee and the 3D view are looked at [ms]. */
 	static public final int			PERIOD		= 500;
+	/** The colour of the ring on the floor round the attacker. */
+	static public final java.awt.Color	C_ATTACKER	= new java.awt.Color (1.0f, 0.9f, 0.0f);
 
 	/** What the championship is told of the match. */
 	public interface Listener
@@ -193,7 +195,11 @@ public final class SoccerMatchWindow extends SimulatorWindow
 			l.register (new Tuple (SoccerTuple.ROLES), t ->
 			{
 				if ((t != null) && (t.value instanceof ItemRoles))
-					setRobotCaption (robot, role (((ItemRoles) t.value).ownRole));
+				{
+					ItemRoles.PlayerRole	role = ((ItemRoles) t.value).ownRole;
+					setRobotCaption (robot, role (role));
+					setRobotMarker (robot, (role == ItemRoles.PlayerRole.ATTACKER) ? C_ATTACKER : null);
+				}
 			});
 		}
 	}

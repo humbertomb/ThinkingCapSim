@@ -46,6 +46,12 @@ public class Robot3D extends BranchGroup
 	protected FloorName				caption;			// what is said of the robot, under its name (null: nothing)
 	protected String				captionText;
 	protected double				px, py;				// where the robot is (for the caption)
+	protected FloorRing				marker;				// a ring on the floor round the robot (null: none)
+	protected Color3f				markerColor;
+	/** The radius of the ring round a robot, as a share of how big it is seen from above (and at least {@link #MARKER_MIN}). */
+	static public final double		MARKER_SHARE	= 0.75;
+	static public final double		MARKER_MIN		= 0.2;		// m
+	static public final double		MARKER_WIDTH	= 0.025;	// m, the line of the ring
 	/** The colour of the caption: a lighter blue than the one of the name. */
 	static public final Color3f		C_CAPTION		= new Color3f (0.25f, 0.45f, 0.95f);
 	static public final int			CAPTION_SIZE	= 110;	// a little smaller than the name
@@ -194,8 +200,32 @@ public class Robot3D extends BranchGroup
 	{
 		if ((caption == null) || (label == null))		return;
 		double	s = label.getScale ();
-		caption.place (px, py - s * (0.5 * label.height () + 0.5 * caption.height () + 0.1 * label.height ()), 0.0);
+		// close under it: the base line of the name just over the capitals of the
+		// caption (a flat text is drawn with room for the descent below the base
+		// line and over the capitals, which is left out)
+		caption.place (px, py - s * (0.35 * label.height () + 0.25 * caption.height ()), 0.0);
 	}
+
+	/**
+	 * A ring on the floor round the robot, unfilled, in a colour (the part it
+	 * plays, say); null for none. It follows the robot as it moves.
+	 */
+	public void setMarker (Color3f color)
+	{
+		if (java.util.Objects.equals (color, markerColor))		return;
+		markerColor	= (color == null) ? null : new Color3f (color);
+		if (marker != null)			marker.detach ();
+		marker		= null;
+		if (color == null)			return;
+		marker		= new FloorRing (color, markerRadius (), MARKER_WIDTH);
+		marker.place (px, py);
+		addChild (marker);
+	}
+
+	public Color3f getMarker ()						{ return (markerColor == null) ? null : new Color3f (markerColor); }
+
+	/** The radius of the ring round the robot (m): a little more than the robot seen from above. */
+	public double markerRadius ()					{ return Math.max (MARKER_MIN, MARKER_SHARE * across); }
 
 	// Instance methods
 	public void move (RobotData data, Point3 pt, double hl, double a)
@@ -229,6 +259,7 @@ public class Robot3D extends BranchGroup
 		px	= pt.x ();
 		py	= pt.y ();
 		placeCaption ();
+		if (marker != null)		marker.place (px, py);
 		
 		if (sonarActive)		sonars.move (data.sonars, pt, a);
 		if (irActive)		irs.move (data.irs, pt, a);

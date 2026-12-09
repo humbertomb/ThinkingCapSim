@@ -203,6 +203,12 @@ public class View3DController
 		if (view3d != null)		view3d.setRobotCaption (index, text);
 	}
 
+	/** A ring on the floor round a robot, in a colour (the part it plays, say); null for none. */
+	public void setRobotMarker (int index, java.awt.Color color)
+	{
+		if (view3d != null)		view3d.setRobotMarker (index, color);
+	}
+
 	public void clearRobots ()
 	{
 		if (view3d != null)		view3d.clearRobots ();

@@ -944,6 +944,13 @@ public class WorldView3DWindow extends JFrame
 		robots.get (index).setCaption (text);
 	}
 
+	/** A ring on the floor round a robot, in a colour; null for none (see Robot3D.setMarker). */
+	public void setRobotMarker (int index, java.awt.Color color)
+	{
+		if ((index < 0) || (index >= robots.size ()))		return;
+		robots.get (index).setMarker ((color == null) ? null : new javax.vecmath.Color3f (color));
+	}
+
 	public void clearRobots ()
 	{
 		if (robotsBranch != null)		robotsBranch.detach ();
