@@ -141,7 +141,7 @@ public final class SoccerChampionship extends JFrame
 	/** How a match is going. */
 	public enum Status
 	{
-		NOT_PLAYED ("Not played"), PLAYING ("Playing"), PLAYED ("Played"), STOPPED ("Not played (stopped)"), ERROR ("Not played (error)");
+		NOT_PLAYED ("Not played"), PLAYING ("Playing"), PLAYED ("Played"), STOPPED ("Stopped"), ERROR ("Not played (error)");
 
 		public final String		label;
 		Status (String label)		{ this.label = label; }
