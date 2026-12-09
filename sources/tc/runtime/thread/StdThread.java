@@ -112,6 +112,9 @@ public abstract class StdThread implements Runnable, LindaListener
 	 */
 	public boolean isConfigured ()			{ return configured; }
 
+	/** The thread the module runs on (null when it is passive, or not started, or once stopped), for whoever must wait for it to be over. */
+	public final Thread runner ()			{ return thread; }
+
 	public void start ()
 	{
 		if (state == INIT)					return;

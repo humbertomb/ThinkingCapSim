@@ -188,6 +188,9 @@ public final class SoccerChampionship extends JFrame
 	protected File							droppedFolder;				// the folder it was taken from, when a folder was dropped (null: a .deploy)
 	protected transient Match							playing;					// the match being played (null: none)
 	protected SoccerMatchWindow				matchWindow;
+	protected boolean						stopping;					// the match being played is being ended (its threads and ports not yet free)
+	protected JButton						generateButton, removeButton;	// not while a match is played
+	protected JMenuItem						removeItem, newItem, loadItem;
 	protected int							played;						// matches started in this session (for the ports and the files)
 	protected File							sessionDir;					// where this session saves its matches
 	protected File							leagueFile;					// the league loaded or saved last (null: none)
@@ -240,9 +243,9 @@ public final class SoccerChampionship extends JFrame
 			public void actionPerformed (java.awt.event.ActionEvent e)		{ removeTeams (); }
 		});
 		JPopupMenu	popup = new JPopupMenu ();
-		JMenuItem	premove = new JMenuItem ("Remove");
-		premove.addActionListener (_ -> removeTeams ());
-		popup.add (premove);
+		removeItem	= new JMenuItem ("Remove");
+		removeItem.addActionListener (_ -> removeTeams ());
+		popup.add (removeItem);
 		teamList.addMouseListener (new MouseAdapter ()
 		{
 			public void mousePressed (MouseEvent e)		{ popup (e); }
@@ -256,7 +259,7 @@ public final class SoccerChampionship extends JFrame
 				if (!teamList.isSelectionEmpty ())					popup.show (teamList, e.getX (), e.getY ());
 			}
 		});
-		JButton		remove = new JButton ("Remove");
+		JButton		remove = removeButton = new JButton ("Remove");
 		remove.setToolTipText ("Removes the teams selected, and their matches  [Delete]");
 		remove.addActionListener (_ -> removeTeams ());
 		JPanel		left = new JPanel (new BorderLayout ());
@@ -312,7 +315,7 @@ public final class SoccerChampionship extends JFrame
 		tb.add (durationSpinner);
 		tb.addSeparator ();
 
-		JButton			gen = new JButton ("Generate");
+		JButton			gen = generateButton = new JButton ("Generate");
 		gen.setToolTipText ("Draws up the matches of the teams, as the mode says");
 		gen.addActionListener (_ -> generate ());
 		tb.add (gen);
@@ -582,7 +585,7 @@ public final class SoccerChampionship extends JFrame
 		List<Match>	gone = new ArrayList<Match> ();
 		int			done = 0;
 
-		if (sel.isEmpty ())			return;
+		if (sel.isEmpty () || busy ())		return;
 		for (Team t : new ArrayList<Team> (sel))
 			if ((playing != null) && ((playing.home == t) || (playing.away == t)))
 			{
@@ -780,7 +783,9 @@ public final class SoccerChampionship extends JFrame
 		m.red			= -1;
 		m.blue			= -1;
 		playing			= m;
+		stopping		= false;
 		matchModel.fireTableDataChanged ();
+		updateControls ();
 		status ("Playing " + m.home.name + " (RED) - " + m.away.name + " (BLUE): " + f.getPath ());
 
 		matchWindow	= new SoccerMatchWindow (new MatchListener (m));
@@ -797,6 +802,14 @@ public final class SoccerChampionship extends JFrame
 		protected final Match		match;
 
 		MatchListener (Match match)		{ this.match = match; }
+
+		public void stopping (SoccerMatchWindow w)
+		{
+			if (playing != match)		return;
+			stopping	= true;
+			matchModel.fireTableDataChanged ();
+			status ("Stopping " + match.home.name + " - " + match.away.name + ": waiting for its robots, referee and Linda servers to end...");
+		}
 
 		public void score (SoccerMatchWindow w, int red, int blue)
 		{
@@ -827,8 +840,10 @@ public final class SoccerChampionship extends JFrame
 			{
 				playing		= null;
 				matchWindow	= null;
+				stopping	= false;
 			}
 			matchModel.fireTableDataChanged ();
+			updateControls ();
 			// the simulator took the hosting of the windows of the modules: it is gone with it
 			tc.runtime.thread.StdThread.setHostFrame (null);
 		}
@@ -1015,8 +1030,8 @@ public final class SoccerChampionship extends JFrame
 		JMenuBar	mb = new JMenuBar ();
 		JMenu		mfile = new JMenu ("File");
 
-		mfile.add (item ("New League", KeyEvent.VK_N, mask, this::newLeague));
-		mfile.add (item ("Load League...", KeyEvent.VK_O, mask, this::loadLeague));
+		mfile.add (newItem = item ("New League", KeyEvent.VK_N, mask, this::newLeague));
+		mfile.add (loadItem = item ("Load League...", KeyEvent.VK_O, mask, this::loadLeague));
 		mfile.addSeparator ();
 		mfile.add (item ("Save League", KeyEvent.VK_S, mask, this::saveLeague));
 		mfile.add (item ("Save League As...", KeyEvent.VK_S, mask | KeyEvent.SHIFT_DOWN_MASK, this::saveLeagueAs));
@@ -1056,6 +1071,26 @@ public final class SoccerChampionship extends JFrame
 												  JOptionPane.YES_NO_CANCEL_OPTION, JOptionPane.QUESTION_MESSAGE);
 		if (r == JOptionPane.YES_OPTION)		return saveLeague (false);
 		return (r == JOptionPane.NO_OPTION);
+	}
+
+	/** What cannot be done while a match is played (or is being ended) disabled, and enabled again once it is over. */
+	protected void updateControls ()
+	{
+		boolean		idle = (playing == null);
+
+		for (java.awt.Component c : new java.awt.Component[] { generateButton, removeButton, removeItem, newItem, loadItem })
+			if (c != null)		c.setEnabled (idle);
+	}
+
+	/**
+	 * Whether the Play button of a row may be pressed: every one when no match is
+	 * played; only the Stop of the match played while one is (none while it is
+	 * being ended).
+	 */
+	protected boolean playable (int row)
+	{
+		if (playing == null)		return true;
+		return !stopping && (row >= 0) && (row < matches.size ()) && (matches.get (row) == playing);
 	}
 
 	/** Whether there is a match being played, said to the user when there is. */
@@ -1365,7 +1400,7 @@ public final class SoccerChampionship extends JFrame
 		public int		getRowCount ()						{ return matches.size (); }
 		public int		getColumnCount ()					{ return COLS.length; }
 		public String	getColumnName (int c)				{ return COLS[c]; }
-		public boolean	isCellEditable (int r, int c)		{ return c == C_PLAY; }
+		public boolean	isCellEditable (int r, int c)		{ return (c == C_PLAY) && playable (r); }
 
 		public Object getValueAt (int r, int c)
 		{
@@ -1377,7 +1412,7 @@ public final class SoccerChampionship extends JFrame
 			case C_AWAY:		return m.away.name;
 			case C_STATUS:		return m.status.label;
 			case C_RESULT:		return m.result ();
-			default:			return (m == playing) ? "Stop" : "Play";
+			default:			return (m != playing) ? "Play" : stopping ? "Stopping\u2026" : "Stop";
 			}
 		}
 	}
@@ -1404,6 +1439,7 @@ public final class SoccerChampionship extends JFrame
 		public Component getTableCellRendererComponent (JTable t, Object value, boolean sel, boolean focus, int r, int c)
 		{
 			renderer.setText (String.valueOf (value));
+			renderer.setEnabled (playable (r));
 			return renderer;
 		}
 
@@ -1411,6 +1447,7 @@ public final class SoccerChampionship extends JFrame
 		{
 			row	= r;
 			editor.setText (String.valueOf (value));
+			editor.setEnabled (playable (r));
 			return editor;
 		}
 

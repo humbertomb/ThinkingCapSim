@@ -662,17 +662,44 @@ public class SimulatorWindow extends JFrame implements WorldCanvas.Listener, Sim
 
 	public void terminate ()
 	{
-		if (running == null)			return;
+		List<ExecArch>	execs = detachRunning ();
+
+		if (execs == null)				return;
+		shutdown (execs);
+		cleanup ();
+	}
+
+	/**
+	 * The first part of {@link #terminate}, on the event thread: the robots told
+	 * to stop and taken out of the window. The ones that were running (null when
+	 * none), to be shut down ({@link #shutdown}) and the window cleaned up after
+	 * them ({@link #cleanup}) -- which a window that does not want to wait on the
+	 * event thread for the modules to finish may do apart.
+	 */
+	protected List<ExecArch> detachRunning ()
+	{
+		if (running == null)			return null;
 		List<ExecArch>	execs = running;
 		ready		= false;
 		for (ExecArch r : execs)		r.sendCommand (ItemExecution.STOP);		// stop the modules before tearing them down
 		running		= null;
 		monitorPanel.detach ();
+		return execs;
+	}
+
+	/** The second part: the modules, threads and Linda servers of the robots stopped. It may take a while, and it may run on any thread. */
+	static protected void shutdown (List<ExecArch> execs)
+	{
 		for (int i = execs.size () - 1; i >= 0; i--)				// last first: the first robot hosts the global Linda space
 		{
 			ExecArch	r = execs.get (i);
 			if (r.isRunning () || (r.getLocalLinda () != null))		r.terminate ();
 		}
+	}
+
+	/** The last part, on the event thread: the simulation gone, and the views as they were before it. */
+	protected void cleanup ()
+	{
 		if (simulator != null)		simulator.dispose ();		// stops the refresh and object threads
 		simulator	= null;
 		synchronized (robots) { robots.clear (); }

@@ -6,9 +6,19 @@ package tcrob.umu.soccer.gui;
 
 import java.awt.Rectangle;
 import java.io.File;
+import java.io.IOException;
+import java.net.DatagramSocket;
+import java.net.InetSocketAddress;
+import java.net.ServerSocket;
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Set;
 
+import javax.swing.SwingUtilities;
 import javax.swing.Timer;
 
+import tc.DeployArch;
 import tc.ExecArch;
 import tc.runtime.thread.ThreadDesc;
 import tc.shared.linda.ItemExecution;
@@ -54,7 +64,9 @@ public final class SoccerMatchWindow extends SimulatorWindow
 		void	score (SoccerMatchWindow match, int red, int blue);
 		/** The clock of the referee ran out: the final score. */
 		void	finished (SoccerMatchWindow match, int red, int blue);
-		/** The match is over and the simulator gone (finished or not). */
+		/** The match is being ended: its robots, referee and Linda servers are being stopped ({@link #closed} follows once they are). */
+		void	stopping (SoccerMatchWindow match);
+		/** The match is over and the simulator gone (finished or not): every thread of it done, and its Linda ports free. */
 		void	closed (SoccerMatchWindow match);
 	}
 
@@ -196,17 +208,139 @@ public final class SoccerMatchWindow extends SimulatorWindow
 
 	public boolean isFinished ()		{ return finished; }
 
-	/** Ends the match: the robots and the referee terminated, the 3D view and this window disposed of. */
+	/** How long the threads of the match are waited for, each one [ms]. */
+	static public final int			JOIN_WAIT	= 5000;
+	/** How long the Linda ports of the match are waited for to be free [ms]. */
+	static public final int			PORT_WAIT	= 10000;
+
+	/**
+	 * Ends the match. The robots are told to stop at once, and the listener told
+	 * it is stopping; then, apart from the event thread, their modules, referee
+	 * and Linda servers are stopped, every thread of them waited for, and the
+	 * Linda ports of the deployment waited for to be free, so that the next
+	 * match finds none of it. Only then are the 3D view and this window disposed
+	 * of, and the listener told it is closed.
+	 */
 	public void end ()
 	{
 		if (ended)				return;
 		ended	= true;
 		if (timer != null)		timer.stop ();
-		terminate ();
-		view3d.dispose ();
-		dispose ();
-		if (listener != null)	listener.closed (this);
+		if (listener != null)	listener.stopping (this);
+
+		final List<ExecArch>	execs = detachRunning ();
+		final List<Thread>		threads = new ArrayList<Thread> ();
+		final Set<Integer>		ports = new LinkedHashSet<Integer> ();
+
+		if (execs != null)
+			for (ExecArch r : execs)
+			{
+				threads.add (r);
+				for (ThreadDesc d : r.modules ())		runner (d, threads);
+				for (ThreadDesc d : r.supdesc)			runner (d, threads);
+				ports (r.getDeployment (), ports);
+			}
+
+		Thread	t = new Thread (() ->
+		{
+			try
+			{
+				if (execs != null)		shutdownAll (execs);
+				for (Thread th : threads)
+					try { th.join (JOIN_WAIT); } catch (InterruptedException e) { Thread.currentThread ().interrupt (); }
+				for (Thread th : threads)
+					if (th.isAlive ())		System.err.println ("SoccerMatchWindow: thread still running after the match: " + th.getName ());
+				waitPorts (ports);
+			}
+			catch (RuntimeException e) { e.printStackTrace (); }
+			finally
+			{
+				SwingUtilities.invokeLater (() ->
+				{
+					cleanup ();
+					view3d.dispose ();
+					dispose ();
+					if (listener != null)	listener.closed (this);
+				});
+			}
+		}, "TC-Match-End");
+		t.setDaemon (true);
+		t.start ();
 	}
+
+	/**
+	 * The robots shut down as {@link #shutdown} does, but every one but the first
+	 * at the same time (each one waits for its own modules, one after the other),
+	 * and the first one, which hosts the global Linda space, after them.
+	 */
+	static protected void shutdownAll (List<ExecArch> execs)
+	{
+		List<Thread>	ts = new ArrayList<Thread> ();
+
+		for (int i = execs.size () - 1; i >= 1; i--)
+		{
+			Thread	t = new Thread (shutdownOne (execs.get (i)), "TC-Match-End-" + execs.get (i).getRobotId ());
+			ts.add (t);
+			t.start ();
+		}
+		for (Thread t : ts)
+			try { t.join (); } catch (InterruptedException e) { Thread.currentThread ().interrupt (); }
+		if (!execs.isEmpty ())		shutdownOne (execs.get (0)).run ();
+	}
+
+	static private Runnable shutdownOne (ExecArch r)
+	{
+		return () -> { if (r.isRunning () || (r.getLocalLinda () != null))		r.terminate (); };
+	}
+
+	/** The thread a module runs on, when it has one. */
+	static protected void runner (ThreadDesc d, List<Thread> threads)
+	{
+		Thread	th = ((d == null) || (d.thread == null)) ? null : d.thread.runner ();
+		if (th != null)			threads.add (th);
+	}
+
+	/** The ports of the Linda servers a deployment creates. */
+	static protected void ports (DeployArch deploy, Set<Integer> ports)
+	{
+		if (deploy == null)		return;
+		if ((deploy.globalLinda != null) && deploy.globalLinda.instantiate && (deploy.globalLinda.port > 0))		ports.add (deploy.globalLinda.port);
+		for (DeployArch.Robot r : deploy.robots)
+			if ((r.linda != null) && r.linda.instantiate && (r.linda.port > 0))		ports.add (r.linda.port);
+	}
+
+	/** Waits (at most {@link #PORT_WAIT}) until nobody listens on the ports, by TCP or UDP. */
+	static protected void waitPorts (Set<Integer> ports)
+	{
+		long	limit = System.currentTimeMillis () + PORT_WAIT;
+
+		for (int port : ports)
+			while (!free (port))
+			{
+				if (System.currentTimeMillis () > limit)
+				{
+					System.err.println ("SoccerMatchWindow: Linda port " + port + " still taken after the match");
+					break;
+				}
+				try { Thread.sleep (100); } catch (InterruptedException e) { Thread.currentThread ().interrupt (); return; }
+			}
+	}
+
+	/** Whether a server could listen on the port, by TCP and by UDP. */
+	static protected boolean free (int port)
+	{
+		try (ServerSocket s = new ServerSocket ())
+		{
+			s.setReuseAddress (true);
+			s.bind (new InetSocketAddress (port));
+		}
+		catch (IOException e) { return false; }
+		try (DatagramSocket s = new DatagramSocket (port))	{ return s.getLocalPort () == port; }
+		catch (IOException e) { return false; }
+	}
+
+	/** Whether the match is being ended (or has been). */
+	public boolean isEnded ()			{ return ended; }
 
 	/** Quitting the simulator of a match ends the match, and not the application. */
 	public void quit ()			{ end (); }
