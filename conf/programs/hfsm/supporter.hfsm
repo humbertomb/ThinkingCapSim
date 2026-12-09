@@ -14,23 +14,7 @@
         "id": 1,
         "x": -234,
         "y": -95,
-        "code": "local pos = chaos.getRolePos ()\nchaos.setDesiredPos(pos.x, pos.y, 0)\nchaos.setBehavior(\"goToPos\")\n\n",
-        "transitions": [
-          {
-            "name": "HeVistoContrario",
-            "id": 3,
-            "x": -157,
-            "y": -177,
-            "to": "IrAPor ElContrario",
-            "toId": 2
-          }
-        ]
-      },
-      {
-        "name": "IrAPor ElContrario",
-        "id": 2,
-        "x": -51,
-        "y": -277
+        "code": "local pos = chaos.getRolePos ()\nchaos.setDesiredPos(pos.x, pos.y, 0)\nchaos.setBehavior(\"goToPos\")\n\n"
       }
     ]
   }

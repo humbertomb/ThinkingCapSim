@@ -81,6 +81,21 @@ public class View3DController
 		if (view3d != null)		view3d.setOverlays (starts, labels);
 	}
 
+	protected boolean			showCameras		= true;		// what the cameras of the robots see (View menu of the window)
+	protected boolean			showSensors		= false;	// and what their sensors measure now
+
+	/**
+	 * Whether the window, once it is made, starts showing what the cameras of the
+	 * robots see and what their sensors measure (View menu; the cameras on and the
+	 * sensors off unless said).
+	 */
+	public void setSensorViews (boolean cameras, boolean sensors)
+	{
+		showCameras	= cameras;
+		showSensors	= sensors;
+		if (view3d != null)		view3d.setSensorViews (cameras, sensors);
+	}
+
 	public boolean isVisible ()		{ return (view3d != null) && view3d.isVisible (); }
 
 	/** Shows or hides the 3D window, creating it on first use. */
@@ -99,6 +114,7 @@ public class View3DController
 				view3d.setAnimatedVisible (animatedVisible);
 				view3d.setHandlesShown (handlesShown);
 				view3d.setOverlays (showStarts, showLabels);
+				view3d.setSensorViews (showCameras, showSensors);
 				// place it beside the owner when there is room
 				java.awt.Window	win = (owner instanceof java.awt.Window) ? (java.awt.Window) owner : SwingUtilities.getWindowAncestor (owner);
 				Rectangle	r = (win != null) ? win.getBounds () : new Rectangle (0, 0, 0, 0);

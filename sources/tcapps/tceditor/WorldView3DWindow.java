@@ -124,6 +124,7 @@ public class WorldView3DWindow extends JFrame
 	protected boolean				showNames		= true;	// View menu: the names of the robots
 	protected boolean				showLabels		= false;	// View menu: the names of the objects (off unless asked for)
 	protected JCheckBoxMenuItem		startsItem, labelsItem;	// ... and their items, which follow setOverlays
+	protected JCheckBoxMenuItem		fovsItem, profilesItem, virtualsItem;	// ... and the ones of the sensors, which follow setSensorViews
 	protected boolean				showFOVs		= true;	// View menu: what the cameras of the robots see
 	protected boolean				showProfiles	= false;	// View menu: what the sensors of the robots measure now
 	protected boolean				showVirtuals	= false;	// View menu: what their virtual sensors read now
@@ -293,15 +294,15 @@ public class WorldView3DWindow extends JFrame
 		{
 			public void run ()		{ showLabels = !showLabels;	updateLabels ();	scheduleRebuild (); }
 		}));
-		view.add (check ("Show camera FOVs", showFOVs, new Runnable ()
+		view.add (fovsItem = check ("Show camera FOVs", showFOVs, new Runnable ()
 		{
 			public void run ()		{ showFOVs = !showFOVs;	updateFOVs (); }
 		}));
-		view.add (check ("Show sensor profiles", showProfiles, new Runnable ()
+		view.add (profilesItem = check ("Show sensor profiles", showProfiles, new Runnable ()
 		{
 			public void run ()		{ showProfiles = !showProfiles;	for (Robot3D r : robots)	r.showProfiles (showProfiles); }
 		}));
-		view.add (check ("Show virtual profiles", showVirtuals, new Runnable ()
+		view.add (virtualsItem = check ("Show virtual profiles", showVirtuals, new Runnable ()
 		{
 			public void run ()		{ showVirtuals = !showVirtuals;	for (Robot3D r : robots)	r.showVirtualProfiles (showVirtuals); }
 		}));
@@ -493,6 +494,22 @@ public class WorldView3DWindow extends JFrame
 		if (showLabels != labels)		{ showLabels = labels;	updateLabels ();	scheduleRebuild (); }
 		if (startsItem != null)			startsItem.setSelected (showStarts);
 		if (labelsItem != null)			labelsItem.setSelected (showLabels);
+	}
+
+	/**
+	 * What the View menu shows of the sensors of the robots: what their cameras
+	 * see, and what their sensors (and their virtual sensors) measure now. A
+	 * match of the soccer championship shows neither. The menu follows, and can
+	 * turn them on again.
+	 */
+	public void setSensorViews (boolean cameras, boolean sensors)
+	{
+		if (showFOVs != cameras)		{ showFOVs = cameras;	updateFOVs (); }
+		if (showProfiles != sensors)	{ showProfiles = sensors;	for (Robot3D r : robots)	r.showProfiles (showProfiles); }
+		if (showVirtuals != sensors)	{ showVirtuals = sensors;	for (Robot3D r : robots)	r.showVirtualProfiles (showVirtuals); }
+		if (fovsItem != null)			fovsItem.setSelected (showFOVs);
+		if (profilesItem != null)		profilesItem.setSelected (showProfiles);
+		if (virtualsItem != null)		virtualsItem.setSelected (showVirtuals);
 	}
 
 	/**
