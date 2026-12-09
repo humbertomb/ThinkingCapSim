@@ -148,7 +148,7 @@
         ],
         "meta": true,
         "extern": true,
-        "path": "./conf/programs/hfsm/roles.hfsm",
+        "path": "./conf/programs/hfsm/attacker.hfsm",
         "states": []
       },
       {
