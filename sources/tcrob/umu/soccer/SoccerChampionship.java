@@ -139,7 +139,7 @@ public final class SoccerChampionship extends JFrame
 	/** How a match is going. */
 	public enum Status
 	{
-		NOT_PLAYED ("Not played"), PLAYING ("Playing"), PLAYED ("Played"), STOPPED ("Not played (stopped)");
+		NOT_PLAYED ("Not played"), PLAYING ("Playing"), PLAYED ("Played"), STOPPED ("Not played (stopped)"), ERROR ("Not played (error)");
 
 		public final String		label;
 		Status (String label)		{ this.label = label; }
@@ -190,6 +190,12 @@ public final class SoccerChampionship extends JFrame
 	protected SoccerMatchWindow				matchWindow;
 	protected boolean						stopping;					// the match being played is being ended (its threads and ports not yet free)
 	protected JButton						generateButton, removeButton;	// not while a match is played
+	protected JButton						playAllButton;				// Play All, and Stop while the matches are played one after another
+	protected boolean						sequence;					// the matches are being played one after another (Play All)
+	protected final transient java.util.Set<Match>	tried	= new java.util.HashSet<Match> ();	// the matches the sequence has started (each once)
+	protected transient javax.swing.Timer	nextTimer;					// ends a match the sequence finished, a little after, for its score to be seen
+	/** How long the final score of a match the sequence plays is shown before it goes on [ms]. */
+	static public final int					SEQUENCE_PAUSE	= 3000;
 	protected JMenuItem						removeItem, newItem, loadItem;
 	protected int							played;						// matches started in this session (for the ports and the files)
 	protected File							sessionDir;					// where this session saves its matches
@@ -319,6 +325,10 @@ public final class SoccerChampionship extends JFrame
 		gen.setToolTipText ("Draws up the matches of the teams, as the mode says");
 		gen.addActionListener (_ -> generate ());
 		tb.add (gen);
+		playAllButton	= new JButton ("Play All");
+		playAllButton.setToolTipText ("Plays the matches not played yet, one after another (Stop ends the one being played and the rest)");
+		playAllButton.addActionListener (_ -> playAll ());
+		tb.add (playAllButton);
 		return tb;
 	}
 
@@ -708,7 +718,7 @@ public final class SoccerChampionship extends JFrame
 			JOptionPane.showMessageDialog (this, "Add two teams at least.", TITLE, JOptionPane.WARNING_MESSAGE);
 			return;
 		}
-		if (playing != null)
+		if ((playing != null) || sequence)
 		{
 			JOptionPane.showMessageDialog (this, "A match is being played: end it first.", TITLE, JOptionPane.WARNING_MESSAGE);
 			return;
@@ -753,19 +763,37 @@ public final class SoccerChampionship extends JFrame
 		if ((row < 0) || (row >= matches.size ()))		return;
 		Match		m = matches.get (row);
 
+		if (sequence)				return;
 		if (playing != null)
 		{
 			if (playing == m)			{ matchWindow.end (); return; }
 			JOptionPane.showMessageDialog (this, "A match is being played: " + playing.home.name + " - " + playing.away.name + ". End it first.", TITLE, JOptionPane.WARNING_MESSAGE);
 			return;
 		}
+		start (m);
+	}
+
+	/**
+	 * Starts a match (there is none being played). Its warnings are asked about,
+	 * unless the matches are played one after another: then the match is not
+	 * played, and it is marked as not played for an error, as it is when its
+	 * deployment cannot be saved. Whether it was started (closed () follows once
+	 * it is over, even when its simulator could not run it).
+	 */
+	protected boolean start (Match m)
+	{
 
 		List<String>	warnings = new ArrayList<String> ();
 		int				round = played % PORT_ROUNDS;
 		DeployArch		d = matchDeployment (m.home, m.away, GLOBAL_PORT + round, LOCAL_PORT + round * PORTS_MATCH, ((Number) durationSpinner.getValue ()).intValue (), warnings);
+		if (!warnings.isEmpty () && sequence)
+		{
+			failed (m, String.join ("; ", warnings));
+			return false;
+		}
 		if (!warnings.isEmpty () && (JOptionPane.showConfirmDialog (this, String.join ("\n", warnings) + "\n\nPlay it anyway?", TITLE,
 				JOptionPane.OK_CANCEL_OPTION, JOptionPane.WARNING_MESSAGE) != JOptionPane.OK_OPTION))
-			return;
+			return false;
 
 		File		f;
 		try
@@ -774,8 +802,9 @@ public final class SoccerChampionship extends JFrame
 			d.save (f);
 		} catch (IOException e)
 		{
+			if (sequence)		{ failed (m, "its deployment cannot be saved: " + e);	return false; }
 			JOptionPane.showMessageDialog (this, "The deployment of the match cannot be saved:\n" + e, TITLE, JOptionPane.ERROR_MESSAGE);
-			return;
+			return false;
 		}
 		played++;
 		m.deployment	= f;
@@ -791,9 +820,88 @@ public final class SoccerChampionship extends JFrame
 		matchWindow	= new SoccerMatchWindow (new MatchListener (m));
 		if (!matchWindow.play (f))
 		{
-			// closed () put it back
+			// closed () follows, and puts the buttons back
+			m.status	= Status.ERROR;
 			status ("The match " + m.home.name + " - " + m.away.name + " could not be played");
 		}
+		return true;
+	}
+
+	/** A match that could not be played: marked so, and the reason said. */
+	protected void failed (Match m, String why)
+	{
+		m.status	= Status.ERROR;
+		changed ();
+		matchModel.fireTableDataChanged ();
+		status ("Not played: " + m.home.name + " - " + m.away.name + " (" + why + ")");
+		System.err.println ("SoccerChampionship: " + m.home.name + " - " + m.away.name + " not played: " + why);
+	}
+
+	/* ------------------------------------------------------------------ */
+	/* Play All                                                            */
+	/* ------------------------------------------------------------------ */
+
+	/**
+	 * Plays the matches not played yet (stopped, or not played for an error, too),
+	 * one after another, each one started once its previous one is over for good.
+	 * While they are being played it is a Stop: the match being played ends and
+	 * is left not played, and so are the rest, for a later Play All to go on with.
+	 */
+	public void playAll ()
+	{
+		if (sequence)
+		{
+			sequence	= false;
+			if (nextTimer != null)		nextTimer.stop ();
+			nextTimer	= null;
+			if (matchWindow != null)	matchWindow.end ();		// closed () puts the buttons back
+			else						updateControls ();
+			matchModel.fireTableDataChanged ();
+			status ("Play All stopped");
+			return;
+		}
+		if (busy ())				return;
+		if (matches.isEmpty ())
+		{
+			JOptionPane.showMessageDialog (this, "There are no matches: generate them first.", TITLE, JOptionPane.WARNING_MESSAGE);
+			return;
+		}
+		sequence	= true;
+		tried.clear ();
+		updateControls ();
+		matchModel.fireTableDataChanged ();
+		next ();
+	}
+
+	/** The next match of the sequence started, or the sequence over when there is none left. */
+	protected void next ()
+	{
+		while (sequence)
+		{
+			Match	m = null;
+
+			for (Match x : matches)
+				if ((x.status != Status.PLAYED) && !tried.contains (x))		{ m = x;	break; }
+			if (m == null)
+			{
+				int		left = 0;
+				for (Match x : matches)		if (x.status != Status.PLAYED)		left++;
+				sequence	= false;
+				updateControls ();
+				matchModel.fireTableDataChanged ();
+				status ("Play All done" + ((left > 0) ? ": " + left + " match" + ((left > 1) ? "es" : "") + " not played (error)" : ": every match played"));
+				return;
+			}
+			tried.add (m);
+			if (start (m))			return;			// closed () goes on
+			saveProgress ();
+		}
+	}
+
+	/** The league saved, when it has a file, after each match the sequence plays (it is marked as changed anyway). */
+	protected void saveProgress ()
+	{
+		if (modified && (leagueFile != null))		saveLeague (false);
 	}
 
 	/** What the simulator says of a match: the score, its end, and that it is gone. */
@@ -825,12 +933,22 @@ public final class SoccerChampionship extends JFrame
 			match.status	= Status.PLAYED;
 			matchModel.fireTableDataChanged ();
 			changed ();
-			status ("Finished: " + match.home.name + " " + red + " - " + blue + " " + match.away.name + " (close the 3D view to go on)");
+			if (!sequence)
+			{
+				status ("Finished: " + match.home.name + " " + red + " - " + blue + " " + match.away.name + " (close the 3D view to go on)");
+				return;
+			}
+			status ("Finished: " + match.home.name + " " + red + " - " + blue + " " + match.away.name + " (the next one follows)");
+			nextTimer	= new javax.swing.Timer (SEQUENCE_PAUSE, _ -> { nextTimer = null;	w.end (); });
+			nextTimer.setRepeats (false);
+			nextTimer.start ();
 		}
 
 		public void closed (SoccerMatchWindow w)
 		{
-			if (match.status != Status.PLAYED)
+			if (match.status == Status.ERROR)
+				changed ();
+			else if (match.status != Status.PLAYED)
 			{
 				match.status	= Status.STOPPED;
 				changed ();
@@ -846,6 +964,23 @@ public final class SoccerChampionship extends JFrame
 			updateControls ();
 			// the simulator took the hosting of the windows of the modules: it is gone with it
 			tc.runtime.thread.StdThread.setHostFrame (null);
+
+			// Play All: the next match, now that this one is over for good -- unless
+			// it was stopped (the Stop of Play All, or its 3D view closed), which
+			// stops the sequence too
+			if (sequence)
+			{
+				if ((match.status != Status.PLAYED) && (match.status != Status.ERROR))
+				{
+					sequence	= false;
+					updateControls ();
+					matchModel.fireTableDataChanged ();
+					status ("Play All stopped: " + match.home.name + " - " + match.away.name + " not played");
+					return;
+				}
+				saveProgress ();
+				next ();
+			}
 		}
 	}
 
@@ -1076,10 +1211,15 @@ public final class SoccerChampionship extends JFrame
 	/** What cannot be done while a match is played (or is being ended) disabled, and enabled again once it is over. */
 	protected void updateControls ()
 	{
-		boolean		idle = (playing == null);
+		boolean		idle = (playing == null) && !sequence;
 
 		for (java.awt.Component c : new java.awt.Component[] { generateButton, removeButton, removeItem, newItem, loadItem })
 			if (c != null)		c.setEnabled (idle);
+		if (playAllButton != null)
+		{
+			playAllButton.setText (sequence ? "Stop" : "Play All");
+			playAllButton.setEnabled (sequence || idle);		// not while a match is played by itself (its own Stop ends it)
+		}
 	}
 
 	/**
@@ -1089,6 +1229,7 @@ public final class SoccerChampionship extends JFrame
 	 */
 	protected boolean playable (int row)
 	{
+		if (sequence)				return false;			// Play All: its own Stop
 		if (playing == null)		return true;
 		return !stopping && (row >= 0) && (row < matches.size ()) && (matches.get (row) == playing);
 	}
@@ -1096,7 +1237,7 @@ public final class SoccerChampionship extends JFrame
 	/** Whether there is a match being played, said to the user when there is. */
 	private boolean busy ()
 	{
-		if (playing == null)	return false;
+		if ((playing == null) && !sequence)		return false;
 		JOptionPane.showMessageDialog (this, "A match is being played: end it first.", TITLE, JOptionPane.WARNING_MESSAGE);
 		return true;
 	}
