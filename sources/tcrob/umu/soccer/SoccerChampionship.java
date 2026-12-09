@@ -9,6 +9,7 @@ import java.awt.Color;
 import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
+import java.awt.Toolkit;
 import java.awt.datatransfer.DataFlavor;
 import java.awt.event.KeyEvent;
 import java.awt.event.MouseAdapter;
@@ -17,12 +18,17 @@ import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
 import java.io.File;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Date;
+import java.util.EnumMap;
+import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 
 import javax.swing.AbstractCellEditor;
@@ -36,8 +42,12 @@ import javax.swing.JFileChooser;
 import javax.swing.JFrame;
 import javax.swing.JLabel;
 import javax.swing.JList;
+import javax.swing.JMenu;
+import javax.swing.JMenuBar;
+import javax.swing.JMenuItem;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
+import javax.swing.JPopupMenu;
 import javax.swing.JScrollPane;
 import javax.swing.JSpinner;
 import javax.swing.JSplitPane;
@@ -57,6 +67,9 @@ import javax.swing.table.AbstractTableModel;
 import javax.swing.table.TableCellEditor;
 import javax.swing.table.TableCellRenderer;
 
+import com.google.gson.Gson;
+import com.google.gson.GsonBuilder;
+
 import tc.DeployArch;
 import tcrob.umu.soccer.gui.SoccerMatchWindow;
 
@@ -72,6 +85,14 @@ import tcrob.umu.soccer.gui.SoccerMatchWindow;
  * all turned off. The world of the deployment and its referee
  * ({@link SoccerRefereeSimul}), when it has one, go with the team.
  *
+ * A team may also be dropped as the folder a student hands in, with the
+ * behaviours, the machines of states and the deployment the student changed
+ * (programs/lua/aibo-soccer, an hfsm folder, a deploy folder): the deployment is
+ * the one of the folder, and the files it names are the ones of the folder, or
+ * the ones of the project when the folder does not have them, put together in a
+ * folder of the team so that two versions of the same files can meet in a
+ * match ({@link SoccerTeamFolder}).
+ *
  * A match is a new deployment, after aibo-hfsm-4x4.deploy: a global Linda space,
  * the robots of the home team as the RED team and the ones of the away team as
  * the BLUE one -- renamed, with the descriptions of the colour they play in and
@@ -81,13 +102,24 @@ import tcrob.umu.soccer.gui.SoccerMatchWindow;
  * which shows nothing but the 3D view of the game and the referee
  * ({@link SoccerMatchWindow}); the score is taken from the referee when its clock
  * runs out.
+ *
+ * A league -- the mode, the duration of the matches, the teams and the matches
+ * drawn up, with how they went -- is kept in a <code>.league</code> file (JSON,
+ * {@link LeagueFile}), in {@link #DEPLOY_DIR} unless said otherwise. The robots
+ * of every team go in it whole; the files a team dropped as a folder runs
+ * ({@link SoccerTeamFolder}) are kept beside it, in a folder named after it
+ * (<code>name.teams</code>), so that the league can be played again, and moved,
+ * with them.
  */
-public class SoccerChampionship extends JFrame
+public final class SoccerChampionship extends JFrame
 {
 	private static final long		serialVersionUID = 1L;
 
 	static public final String		TITLE			= "ThinkingCap Soccer Championship";
 	static public final String		DEPLOY_DIR		= "./conf/deploy";
+	/** The extension of the files of the leagues, and of the folder of their teams (name.teams). */
+	static public final String		LEAGUE_EXT		= "league";
+	static public final String		TEAMS_EXT		= "teams";
 	/** Where the deployments of the matches are saved, one folder per session. */
 	static public final String		RESULTS_DIR		= "./results/championship";
 	/** The world of a match when no team brings one. */
@@ -123,13 +155,15 @@ public class SoccerChampionship extends JFrame
 		public String					name;
 		public String					color;				// the colour the robots had in the deployment (SoccerTeam.RED, BLUE)
 		public File						source;				// the deployment they come from
+		public SoccerTeamFolder			folder;				// the folder of the team, when it was dropped as one (null: a deployment alone)
 		public String					world;				// its world (null: none)
 		public DeployArch.Module		referee;			// its referee (null: none)
 		public List<DeployArch.Robot>	robots	= new ArrayList<DeployArch.Robot> ();
 
 		public String toString ()
 		{
-			return name + "  (" + robots.size () + " robots, " + color + " of " + ((source != null) ? source.getName () : "?") + ")";
+			return name + "  (" + robots.size () + " robots, " + color + " of " + ((folder != null) ? folder.folder ().getName () + "/" : "")
+						+ ((source != null) ? source.getName () : "?") + ")";
 		}
 	}
 
@@ -148,13 +182,17 @@ public class SoccerChampionship extends JFrame
 
 	protected Mode							mode		= Mode.CHAMPIONSHIP;
 	protected DefaultListModel<Team>		teams		= new DefaultListModel<Team> ();
-	protected List<Match>					matches		= new ArrayList<Match> ();
-	protected DeployArch					dropped;					// the deployment dropped last (null: none)
+	protected transient List<Match>					matches		= new ArrayList<Match> ();
+	protected transient DeployArch					dropped;					// the deployment dropped last (null: none)
 	protected File							droppedFile;
-	protected Match							playing;					// the match being played (null: none)
+	protected File							droppedFolder;				// the folder it was taken from, when a folder was dropped (null: a .deploy)
+	protected transient Match							playing;					// the match being played (null: none)
 	protected SoccerMatchWindow				matchWindow;
 	protected int							played;						// matches started in this session (for the ports and the files)
 	protected File							sessionDir;					// where this session saves its matches
+	protected File							leagueFile;					// the league loaded or saved last (null: none)
+	protected boolean						modified;					// changed since it was loaded or saved
+	protected final transient Map<Mode, JToggleButton>	modeButtons	= new EnumMap<Mode, JToggleButton> (Mode.class);
 
 	/* GUI */
 	protected JLabel						dropLabel;
@@ -170,6 +208,8 @@ public class SoccerChampionship extends JFrame
 	{
 		super (TITLE);
 		buildGUI ();
+		setJMenuBar (buildMenuBar ());
+		updateTitle ();
 		setDefaultCloseOperation (DO_NOTHING_ON_CLOSE);
 		addWindowListener (new WindowAdapter ()
 		{
@@ -199,7 +239,31 @@ public class SoccerChampionship extends JFrame
 			private static final long serialVersionUID = 1L;
 			public void actionPerformed (java.awt.event.ActionEvent e)		{ removeTeams (); }
 		});
-		JScrollPane	left = new JScrollPane (teamList);
+		JPopupMenu	popup = new JPopupMenu ();
+		JMenuItem	premove = new JMenuItem ("Remove");
+		premove.addActionListener (_ -> removeTeams ());
+		popup.add (premove);
+		teamList.addMouseListener (new MouseAdapter ()
+		{
+			public void mousePressed (MouseEvent e)		{ popup (e); }
+			public void mouseReleased (MouseEvent e)	{ popup (e); }
+
+			private void popup (MouseEvent e)
+			{
+				if (!e.isPopupTrigger ())		return;
+				int		i = teamList.locationToIndex (e.getPoint ());
+				if ((i >= 0) && !teamList.isSelectedIndex (i))		teamList.setSelectedIndex (i);
+				if (!teamList.isSelectionEmpty ())					popup.show (teamList, e.getX (), e.getY ());
+			}
+		});
+		JButton		remove = new JButton ("Remove");
+		remove.setToolTipText ("Removes the teams selected, and their matches  [Delete]");
+		remove.addActionListener (_ -> removeTeams ());
+		JPanel		left = new JPanel (new BorderLayout ());
+		JPanel		lbar = new JPanel (new FlowLayout (FlowLayout.RIGHT, 4, 2));
+		lbar.add (remove);
+		left.add (new JScrollPane (teamList), BorderLayout.CENTER);
+		left.add (lbar, BorderLayout.SOUTH);
 		left.setBorder (BorderFactory.createTitledBorder ("Teams"));
 
 		matchModel	= new MatchModel ();
@@ -243,6 +307,7 @@ public class SoccerChampionship extends JFrame
 		durationSpinner	= new JSpinner (new SpinnerNumberModel (tc.modules.Supervisor.DURATION, 10, 7200, 30));
 		durationSpinner.setToolTipText ("How long a match lasts, in seconds of the referee's clock (it runs only while the game is PLAYING)");
 		durationSpinner.setMaximumSize (new Dimension (80, durationSpinner.getPreferredSize ().height));
+		durationSpinner.addChangeListener (_ -> changed ());
 		tb.add (new JLabel ("Duration [s] "));
 		tb.add (durationSpinner);
 		tb.addSeparator ();
@@ -259,8 +324,9 @@ public class SoccerChampionship extends JFrame
 		JToggleButton	b = new JToggleButton (text, m == mode);
 
 		b.setToolTipText (tip);
-		b.addActionListener (_ -> mode = m);
+		b.addActionListener (_ -> { if (mode != m)	{ mode = m;	changed (); } });
 		group.add (b);
+		modeButtons.put (m, b);
 		return b;
 	}
 
@@ -269,7 +335,7 @@ public class SoccerChampionship extends JFrame
 		JPanel		p = new JPanel (new BorderLayout (8, 0));
 
 		p.setBorder (BorderFactory.createEmptyBorder (6, 6, 6, 6));
-		dropLabel	= new JLabel ("Drop a .deploy file here (or click to choose one)", SwingConstants.CENTER);
+		dropLabel	= new JLabel ("Drop a .deploy file or a team folder here (or click to choose one)", SwingConstants.CENTER);
 		dropLabel.setBorder (BorderFactory.createCompoundBorder (
 				BorderFactory.createDashedBorder (Color.GRAY, 4, 4),
 				BorderFactory.createEmptyBorder (10, 10, 10, 10)));
@@ -302,9 +368,44 @@ public class SoccerChampionship extends JFrame
 	/* Teams                                                               */
 	/* ------------------------------------------------------------------ */
 
-	/** Takes a .deploy dropped or chosen: the teams of it are added with Add. */
+	/**
+	 * Takes a .deploy or the folder of a team dropped or chosen: the teams of it
+	 * are added with Add. Of a folder, the deployment it has
+	 * ({@link SoccerTeamFolder#findDeployments}; which one, when it has more than
+	 * one), and the files the deployment names are taken from the folder when it
+	 * has them.
+	 */
 	public void setDeployment (File f)
 	{
+		File		folder = null;
+
+		if (f.isDirectory ())
+		{
+			List<File>	l = SoccerTeamFolder.findDeployments (f);
+
+			if (l.isEmpty ())
+			{
+				JOptionPane.showMessageDialog (this, "The folder " + f.getName () + " has no deployment (*." + DeployArch.EXTENSION + ").", TITLE, JOptionPane.WARNING_MESSAGE);
+				return;
+			}
+			folder	= f;
+			f		= l.get (0);
+			if (l.size () > 1)
+			{
+				String[]	names = new String[l.size ()];
+				String		base = folder.getAbsolutePath ();
+
+				for (int i = 0; i < names.length; i++)
+				{
+					String	p = l.get (i).getAbsolutePath ();
+					names[i]	= p.startsWith (base) ? p.substring (base.length () + 1) : p;
+				}
+				Object		o = JOptionPane.showInputDialog (this, "The folder " + folder.getName () + " has several deployments. Which one is the team's?", TITLE,
+														   JOptionPane.QUESTION_MESSAGE, null, names, names[0]);
+				if (o == null)		return;
+				for (int i = 0; i < names.length; i++)		if (names[i].equals (o))		f = l.get (i);
+			}
+		}
 		try
 		{
 			DeployArch	d = DeployArch.load (f);
@@ -315,19 +416,35 @@ public class SoccerChampionship extends JFrame
 				JOptionPane.showMessageDialog (this, f.getName () + " has no RED nor BLUE robots (by their names or descriptions).", TITLE, JOptionPane.WARNING_MESSAGE);
 				return;
 			}
-			dropped		= d;
-			droppedFile	= f;
-			dropLabel.setText (f.getName () + ":  " + red + " RED, " + blue + " BLUE");
+			dropped			= d;
+			droppedFile		= f;
+			droppedFolder	= folder;
+			dropLabel.setText (((folder != null) ? folder.getName () + "/" : "") + f.getName () + ":  " + red + " RED, " + blue + " BLUE");
 			dropLabel.setToolTipText (f.getPath ());
 			if ((red == 0) || (blue == 0))		colorBox.setSelectedItem ((red > 0) ? SoccerTeam.RED : SoccerTeam.BLUE);
 			if (nameField.getText ().trim ().length () == 0)
 			{
-				String	n = f.getName ();
+				String	n = (folder != null) ? folder.getName () : f.getName ();
 				nameField.setText (n.endsWith ("." + DeployArch.EXTENSION) ? n.substring (0, n.length () - DeployArch.EXTENSION.length () - 1) : n);
 			}
 			nameField.requestFocusInWindow ();
 			nameField.selectAll ();
-			status ("Deployment " + f.getName () + " loaded: choose the colour and name the team");
+			status ("Deployment " + f.getName () + ((folder != null) ? " of the folder " + folder.getName () : "") + " loaded: choose the colour and name the team");
+
+			// a team that is there already, dropped again: overwritten, if it is to be
+			Team	same = team (nameField.getText ().trim ());
+			if (same != null)
+			{
+				if (JOptionPane.showConfirmDialog (this, "There is a team called " + same.name + " already. Overwrite it with the one dropped?\n\n"
+						+ "Its matches are kept, and the ones it played go back to not played.", TITLE,
+						JOptionPane.YES_NO_OPTION, JOptionPane.QUESTION_MESSAGE) == JOptionPane.YES_OPTION)
+				{
+					if ((same.color != null) && (robotsOf (d, same.color).size () > 0))		colorBox.setSelectedItem (same.color);
+					addTeam (true);
+				}
+				else
+					status ("There is a team called " + same.name + " already: give the one dropped another name");
+			}
 		} catch (Exception e)
 		{
 			JOptionPane.showMessageDialog (this, "The deployment " + f.getName () + " cannot be loaded:\n" + e, TITLE, JOptionPane.ERROR_MESSAGE);
@@ -339,19 +456,36 @@ public class SoccerChampionship extends JFrame
 		File			dir = (droppedFile != null) ? droppedFile.getParentFile () : new File (DEPLOY_DIR);
 		JFileChooser	fc = new JFileChooser ((dir != null) && dir.isDirectory () ? dir : new File ("."));
 
+		fc.setFileSelectionMode (JFileChooser.FILES_AND_DIRECTORIES);		// a .deploy, or the folder of a team
 		fc.setFileFilter (new FileNameExtensionFilter ("Deployment architectures (*.deploy)", DeployArch.EXTENSION));
 		if (fc.showOpenDialog (this) == JFileChooser.APPROVE_OPTION)		setDeployment (fc.getSelectedFile ());
 	}
 
-	/** Adds a team: the robots of the colour chosen in the deployment dropped, with their debug settings off. */
-	public void addTeam ()
+	/** The team of a name (the case does not matter), or null. */
+	public Team team (String name)
+	{
+		for (int i = 0; i < teams.size (); i++)
+			if (teams.get (i).name.equalsIgnoreCase (name))		return teams.get (i);
+		return null;
+	}
+
+	/** Adds a team, asking whether to overwrite one of the same name. */
+	public void addTeam ()					{ addTeam (false); }
+
+	/**
+	 * Adds a team: the robots of the colour chosen in the deployment dropped,
+	 * with their debug settings off. A team of the same name is overwritten,
+	 * asking first unless <code>overwrite</code>: it takes its place, and its
+	 * matches are kept, back to not played when they were played.
+	 */
+	public void addTeam (boolean overwrite)
 	{
 		String		name = nameField.getText ().trim ();
 		String		color = (String) colorBox.getSelectedItem ();
 
 		if (dropped == null)
 		{
-			JOptionPane.showMessageDialog (this, "Drop a .deploy file first: the team is taken from it.", TITLE, JOptionPane.WARNING_MESSAGE);
+			JOptionPane.showMessageDialog (this, "Drop a .deploy file or a team folder first: the team is taken from it.", TITLE, JOptionPane.WARNING_MESSAGE);
 			return;
 		}
 		if (name.length () == 0)
@@ -359,12 +493,19 @@ public class SoccerChampionship extends JFrame
 			JOptionPane.showMessageDialog (this, "Give the team a name.", TITLE, JOptionPane.WARNING_MESSAGE);
 			return;
 		}
-		for (int i = 0; i < teams.size (); i++)
-			if (teams.get (i).name.equalsIgnoreCase (name))
+		Team		old = team (name);
+		if (old != null)
+		{
+			if ((playing != null) && ((playing.home == old) || (playing.away == old)))
 			{
-				JOptionPane.showMessageDialog (this, "There is a team called " + teams.get (i).name + " already.", TITLE, JOptionPane.WARNING_MESSAGE);
+				JOptionPane.showMessageDialog (this, old.name + " is playing a match: end it first.", TITLE, JOptionPane.WARNING_MESSAGE);
 				return;
 			}
+			if (!overwrite && (JOptionPane.showConfirmDialog (this, "There is a team called " + old.name + " already. Overwrite it?\n\n"
+					+ "Its matches are kept, and the ones it played go back to not played.", TITLE,
+					JOptionPane.YES_NO_OPTION, JOptionPane.QUESTION_MESSAGE) != JOptionPane.YES_OPTION))
+				return;
+		}
 
 		List<DeployArch.Robot>	robots = robotsOf (dropped, color);
 		if (robots.isEmpty ())
@@ -379,26 +520,108 @@ public class SoccerChampionship extends JFrame
 		t.source	= droppedFile;
 		t.world		= dropped.getWorldFile ();
 		t.referee	= refereeOf (dropped);
-		for (DeployArch.Robot r : robots)
+		try
 		{
-			DeployArch.Robot	c = r.copy ();
-			debugOff (c);
-			t.robots.add (c);
+			// a folder: what the team runs, from it (or from the project), put together in a folder of its own
+			if (droppedFolder != null)
+			{
+				// a folder of its own, never one in use (the one of the team it overwrites, say)
+				File	teamsDir = new File (sessionDir (), "teams");
+				File	staging = new File (teamsDir, fileName (name));
+				for (int k = 2; staging.exists (); k++)		staging = new File (teamsDir, fileName (name) + "-" + k);
+				t.folder	= new SoccerTeamFolder (droppedFolder, staging);
+				if (t.world != null)		t.world = t.folder.resolveFile (t.world);
+			}
+			for (DeployArch.Robot r : robots)
+			{
+				DeployArch.Robot	c = r.copy ();
+				debugOff (c);
+				if (t.folder != null)		t.folder.apply (c);
+				t.robots.add (c);
+			}
+		} catch (Exception e)
+		{
+			e.printStackTrace ();
+			JOptionPane.showMessageDialog (this, "The files of the team cannot be put together:\n" + e, TITLE, JOptionPane.ERROR_MESSAGE);
+			return;
 		}
-		teams.addElement (t);
+		if (old != null)
+		{
+			// in its place, and in its matches
+			teams.set (teams.indexOf (old), t);
+			for (Match m : matches)
+			{
+				if ((m.home != old) && (m.away != old))		continue;
+				if (m.home == old)		m.home = t;
+				if (m.away == old)		m.away = t;
+				m.status	= Status.NOT_PLAYED;
+				m.red		= -1;
+				m.blue		= -1;
+			}
+			matchModel.fireTableDataChanged ();
+			dropFiles (old);
+		}
+		else
+			teams.addElement (t);
+		changed ();
 		nameField.setText ("");
-		status ("Team " + name + " added: " + t.robots.size () + " robots");
+		if (t.folder != null)
+		{
+			System.out.println ("[SoccerChampionship] Team " + name + " from " + droppedFolder.getPath () + ":");
+			for (String n : t.folder.notes ())		System.out.println ("   " + n);
+			status ("Team " + name + " added: " + t.robots.size () + " robots, files of " + droppedFolder.getName () + " in " + t.folder.staging ().getPath ());
+		}
+		else
+			status ("Team " + name + " added: " + t.robots.size () + " robots");
 	}
 
-	private void removeTeams ()
+	/** Removes the teams selected, with their matches and the files this session put together for them. */
+	public void removeTeams ()
 	{
-		List<Team>	sel = teamList.getSelectedValuesList ();
+		List<Team>	sel = new ArrayList<Team> (teamList.getSelectedValuesList ());
+		List<Match>	gone = new ArrayList<Match> ();
+		int			done = 0;
 
+		if (sel.isEmpty ())			return;
+		for (Team t : new ArrayList<Team> (sel))
+			if ((playing != null) && ((playing.home == t) || (playing.away == t)))
+			{
+				JOptionPane.showMessageDialog (this, t.name + " is playing a match: it is not removed.", TITLE, JOptionPane.WARNING_MESSAGE);
+				sel.remove (t);
+			}
+		if (sel.isEmpty ())			return;
+		for (Match m : matches)
+			if (sel.contains (m.home) || sel.contains (m.away))		gone.add (m);
+		for (Match m : gone)		if (m.status == Status.PLAYED)		done++;
+
+		String		names = (sel.size () == 1) ? sel.get (0).name : (sel.size () + " teams");
+		String		text = "Remove " + names + "?" + (gone.isEmpty () ? "" : "\n\n" + gone.size () + " matches go with " + ((sel.size () == 1) ? "it" : "them")
+							 + ((done > 0) ? ", " + done + " of them played" : "") + ".");
+		if (JOptionPane.showConfirmDialog (this, text, TITLE, JOptionPane.OK_CANCEL_OPTION, JOptionPane.QUESTION_MESSAGE) != JOptionPane.OK_OPTION)
+			return;
+		matches.removeAll (gone);
 		for (Team t : sel)
 		{
-			if ((playing != null) && ((playing.home == t) || (playing.away == t)))		continue;	// it is on the field
 			teams.removeElement (t);
+			dropFiles (t);
 		}
+		matchModel.fireTableDataChanged ();
+		changed ();
+		status ("Removed " + names + (gone.isEmpty () ? "" : " and " + gone.size () + " matches"));
+	}
+
+	/**
+	 * The files this session put together for a team that is gone. The ones of a
+	 * league are left: the league, as it was saved, still has the team; they go
+	 * when it is saved without it.
+	 */
+	protected void dropFiles (Team t)
+	{
+		if ((t.folder == null) || (sessionDir == null))		return;
+
+		File	f = t.folder.staging (), s = sessionDir.getAbsoluteFile ();
+
+		if (f.getPath ().startsWith (s.getPath () + File.separator))		SoccerTeamFolder.delete (f);
 	}
 
 	/** The colour of a robot (SoccerTeam.RED, BLUE): by its name, RED-1, BLUE-2 ..., or else by its description, aibo-red.robot ...; null when neither says. */
@@ -517,6 +740,7 @@ public class SoccerChampionship extends JFrame
 		}
 		matches	= l;
 		matchModel.fireTableDataChanged ();
+		changed ();
 		status (l.size () + " matches drawn up (" + mode.name ().toLowerCase (Locale.ROOT) + ")");
 	}
 
@@ -587,6 +811,7 @@ public class SoccerChampionship extends JFrame
 			match.blue		= blue;
 			match.status	= Status.PLAYED;
 			matchModel.fireTableDataChanged ();
+			changed ();
 			status ("Finished: " + match.home.name + " " + red + " - " + blue + " " + match.away.name + " (close the 3D view to go on)");
 		}
 
@@ -595,6 +820,7 @@ public class SoccerChampionship extends JFrame
 			if (match.status != Status.PLAYED)
 			{
 				match.status	= Status.STOPPED;
+				changed ();
 				status ("Stopped: " + match.home.name + " - " + match.away.name + " (" + (match.red < 0 ? "no score" : match.result () + " when stopped") + ")");
 			}
 			if (playing == match)
@@ -677,13 +903,15 @@ public class SoccerChampionship extends JFrame
 			l.add (n);
 
 			// what it looks like: the description of its colour
-			if (swap && (r.virtualRobot != null))
+			// (the team's, when its folder has it)
+			if (r.virtualRobot != null)
 			{
 				String	desc = r.virtualRobot.get ("DESC");
-				String	other = swapColor (desc, t.color, color);
+				String	other = swap ? swapColor (desc, t.color, color) : desc;
 
+				if ((other != null) && (t.folder != null))		other = t.folder.resolveFile (other);
 				if ((other != null) && new File (other).isFile ())		r.virtualRobot.set ("DESC", other);
-				else if (desc != null)
+				else if (swap && (desc != null))
 					warnings.add (n + " (" + old + " of " + t.name + ") keeps its description " + desc + ": there is no " + color + " one (" + other + ").");
 			}
 
@@ -719,14 +947,409 @@ public class SoccerChampionship extends JFrame
 	/** The file a match is saved in: the folder of this session in {@link #RESULTS_DIR}, numbered as it is played. */
 	protected File matchFile (Match m) throws IOException
 	{
+		return new File (sessionDir (), String.format ("%02d-%s-vs-%s.%s", played + 1, fileName (m.home.name), fileName (m.away.name), DeployArch.EXTENSION));
+	}
+
+	/** The folder of this session in {@link #RESULTS_DIR}: the matches, and the files of the teams taken from folders. */
+	protected File sessionDir () throws IOException
+	{
 		if (sessionDir == null)
 			sessionDir	= new File (RESULTS_DIR, new SimpleDateFormat ("yyyyMMdd-HHmmss").format (new Date ()));
 		if (!sessionDir.isDirectory () && !sessionDir.mkdirs ())
 			throw new IOException ("The folder " + sessionDir.getPath () + " cannot be made");
-		return new File (sessionDir, String.format ("%02d-%s-vs-%s.%s", played + 1, fileName (m.home.name), fileName (m.away.name), DeployArch.EXTENSION));
+		return sessionDir;
 	}
 
 	static private String fileName (String s)		{ return s.replaceAll ("[^A-Za-z0-9_.-]+", "_"); }
+
+	/* ------------------------------------------------------------------ */
+	/* Leagues                                                             */
+	/* ------------------------------------------------------------------ */
+
+	/** A league as it is kept in its file (JSON). */
+	static public class LeagueFile
+	{
+		public int					version		= 1;
+		public String				mode;
+		public int					duration;
+		public List<TeamFile>		teams		= new ArrayList<TeamFile> ();
+		public List<MatchFile>		matches		= new ArrayList<MatchFile> ();
+	}
+
+	/**
+	 * A team as a league keeps it: its robots whole, and, when it was dropped as a
+	 * folder, the folder it came from and the one its files were put together in
+	 * (beside the league, said from it; and where that was when it was saved, to
+	 * tell that it moved).
+	 */
+	static public class TeamFile
+	{
+		public String					name;
+		public String					color;
+		public String					source;				// the deployment
+		public String					folder;				// the folder it was dropped as (null: a deployment alone)
+		public String					staging;			// its files, from the folder of the league
+		public String					stagingAbs;			// and where they were when it was saved
+		public String					world;
+		public DeployArch.Module		referee;
+		public List<DeployArch.Robot>	robots		= new ArrayList<DeployArch.Robot> ();
+	}
+
+	/** A match as a league keeps it: its teams by name, how it went and the deployment it was last played with. */
+	static public class MatchFile
+	{
+		public String				home, away;
+		public String				status;
+		public int					red		= -1, blue = -1;
+		public String				deployment;
+	}
+
+	static private Gson gson ()
+	{
+		return new GsonBuilder ().setPrettyPrinting ().disableHtmlEscaping ().create ();
+	}
+
+	private JMenuBar buildMenuBar ()
+	{
+		int			mask = Toolkit.getDefaultToolkit ().getMenuShortcutKeyMaskEx ();
+		JMenuBar	mb = new JMenuBar ();
+		JMenu		mfile = new JMenu ("File");
+
+		mfile.add (item ("New League", KeyEvent.VK_N, mask, this::newLeague));
+		mfile.add (item ("Load League...", KeyEvent.VK_O, mask, this::loadLeague));
+		mfile.addSeparator ();
+		mfile.add (item ("Save League", KeyEvent.VK_S, mask, this::saveLeague));
+		mfile.add (item ("Save League As...", KeyEvent.VK_S, mask | KeyEvent.SHIFT_DOWN_MASK, this::saveLeagueAs));
+		mfile.addSeparator ();
+		mfile.add (item ("Quit", KeyEvent.VK_Q, mask, this::quit));
+		mb.add (mfile);
+		return mb;
+	}
+
+	private JMenuItem item (String name, int key, int mask, Runnable body)
+	{
+		JMenuItem	mi = new JMenuItem (name);
+
+		mi.setAccelerator (KeyStroke.getKeyStroke (key, mask));
+		mi.addActionListener (_ -> body.run ());
+		return mi;
+	}
+
+	/** Something of the league changed: it is to be saved. */
+	protected void changed ()
+	{
+		if (modified)		return;
+		modified	= true;
+		updateTitle ();
+	}
+
+	protected void updateTitle ()
+	{
+		setTitle (TITLE + " - " + ((leagueFile != null) ? leagueFile.getName () : "untitled." + LEAGUE_EXT) + (modified ? " *" : ""));
+	}
+
+	/** Whether what changed may be lost: saved first, if the user says so. False to leave it as it is. */
+	protected boolean confirmDiscard ()
+	{
+		if (!modified)			return true;
+		int		r = JOptionPane.showConfirmDialog (this, "The league has unsaved changes. Save them first?", TITLE,
+												  JOptionPane.YES_NO_CANCEL_OPTION, JOptionPane.QUESTION_MESSAGE);
+		if (r == JOptionPane.YES_OPTION)		return saveLeague (false);
+		return (r == JOptionPane.NO_OPTION);
+	}
+
+	/** Whether there is a match being played, said to the user when there is. */
+	private boolean busy ()
+	{
+		if (playing == null)	return false;
+		JOptionPane.showMessageDialog (this, "A match is being played: end it first.", TITLE, JOptionPane.WARNING_MESSAGE);
+		return true;
+	}
+
+	/** An empty league. */
+	public void newLeague ()
+	{
+		if (busy () || !confirmDiscard ())		return;
+		setLeague (new ArrayList<Team> (), new ArrayList<Match> (), Mode.CHAMPIONSHIP, tc.modules.Supervisor.DURATION, null);
+		status ("New league");
+	}
+
+	public void loadLeague ()
+	{
+		if (busy () || !confirmDiscard ())		return;
+		JFileChooser	fc = leagueChooser ();
+		fc.setDialogTitle ("Load League");
+		if (fc.showOpenDialog (this) != JFileChooser.APPROVE_OPTION)		return;
+		loadLeague (fc.getSelectedFile ());
+	}
+
+	public void saveLeague ()				{ saveLeague (false); }
+	public void saveLeagueAs ()				{ saveLeague (true); }
+
+	private JFileChooser leagueChooser ()
+	{
+		File			dir = (leagueFile != null) ? leagueFile.getAbsoluteFile ().getParentFile () : new File (DEPLOY_DIR);
+		JFileChooser	fc = new JFileChooser ((dir != null) && dir.isDirectory () ? dir : new File ("."));
+
+		fc.setFileFilter (new FileNameExtensionFilter ("Leagues (*." + LEAGUE_EXT + ")", LEAGUE_EXT));
+		return fc;
+	}
+
+	/** Saves the league: in its file, or in one the user chooses (as, or when it has none). Whether it was saved. */
+	public boolean saveLeague (boolean as)
+	{
+		File	f = leagueFile;
+
+		if (as || (f == null))
+		{
+			JFileChooser	fc = leagueChooser ();
+			fc.setDialogTitle (as ? "Save League As" : "Save League");
+			if (f != null)		fc.setSelectedFile (f);
+			if (fc.showSaveDialog (this) != JFileChooser.APPROVE_OPTION)		return false;
+			f	= fc.getSelectedFile ();
+			if (!f.getName ().toLowerCase (Locale.ROOT).endsWith ("." + LEAGUE_EXT))		f = new File (f.getPath () + "." + LEAGUE_EXT);
+			if (f.exists () && !f.equals (leagueFile) && (JOptionPane.showConfirmDialog (this, f.getName () + " exists already. Overwrite it?", TITLE,
+					JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE) != JOptionPane.YES_OPTION))
+				return false;
+		}
+		try
+		{
+			saveLeague (f);
+			status ("League saved in " + f.getPath ());
+			return true;
+		} catch (Exception e)
+		{
+			e.printStackTrace ();
+			JOptionPane.showMessageDialog (this, "The league cannot be saved in " + f.getPath () + ":\n" + e, TITLE, JOptionPane.ERROR_MESSAGE);
+			return false;
+		}
+	}
+
+	/** The folder the files of the teams of a league are kept in: beside it, named after it (name.teams). */
+	static public File teamsDir (File league)
+	{
+		File	a = league.getAbsoluteFile ();
+		String	n = a.getName ();
+		int		k = n.lastIndexOf ('.');
+
+		return new File (a.getParentFile (), ((k > 0) ? n.substring (0, k) : n) + "." + TEAMS_EXT);
+	}
+
+	/**
+	 * Saves the league in a file. The files of every team dropped as a folder are
+	 * copied first to the folder of the league ({@link #teamsDir}), when they are
+	 * not there yet, and the team made to run them from there; the ones of teams
+	 * the league no longer has go away from it.
+	 */
+	public void saveLeague (File f) throws IOException
+	{
+		File			dir = teamsDir (f);
+		File			base = dir.getParentFile ();
+		LeagueFile		lf = new LeagueFile ();
+		java.util.Set<String>	kept = new java.util.HashSet<String> ();
+
+		lf.mode		= mode.name ();
+		lf.duration	= ((Number) durationSpinner.getValue ()).intValue ();
+		for (int i = 0; i < teams.size (); i++)
+		{
+			Team		t = teams.get (i);
+			TeamFile	tf = new TeamFile ();
+
+			if (t.folder != null)
+			{
+				File	to = new File (dir, fileName (t.name));
+				File	from = t.folder.staging ();
+
+				if (!to.getAbsoluteFile ().equals (from))
+				{
+					if (to.exists ())		SoccerTeamFolder.delete (to);		// what an earlier team of the name left
+					t.folder.copyTo (to);
+					rebase (t, from.getPath (), t.folder.staging ().getPath ());
+				}
+				kept.add (to.getName ());
+				tf.folder		= t.folder.folder ().getPath ();
+				tf.staging		= relative (base, t.folder.staging ());
+				tf.stagingAbs	= t.folder.staging ().getPath ();
+			}
+			tf.name		= t.name;
+			tf.color	= t.color;
+			tf.source	= (t.source != null) ? t.source.getPath () : null;
+			tf.world	= t.world;
+			tf.referee	= t.referee;
+			tf.robots	= t.robots;
+			lf.teams.add (tf);
+		}
+		for (Match m : matches)
+		{
+			MatchFile	mf = new MatchFile ();
+
+			mf.home			= m.home.name;
+			mf.away			= m.away.name;
+			mf.status		= ((m.status == Status.PLAYING) ? Status.NOT_PLAYED : m.status).name ();
+			mf.red			= m.red;
+			mf.blue			= m.blue;
+			mf.deployment	= (m.deployment != null) ? m.deployment.getPath () : null;
+			lf.matches.add (mf);
+		}
+
+		Files.write (f.toPath (), (gson ().toJson (lf) + "\n").getBytes (StandardCharsets.UTF_8));
+
+		// the files of the teams that are no longer in it
+		File[]	l = dir.listFiles ();
+		if (l != null)
+			for (File x : l)
+				if (x.isDirectory () && !kept.contains (x.getName ()))		SoccerTeamFolder.delete (x);
+		if (kept.isEmpty () && dir.isDirectory ())
+		{
+			String[]	left = dir.list ();
+			if ((left != null) && (left.length == 0))		dir.delete ();
+		}
+
+		leagueFile	= f;
+		modified	= false;
+		updateTitle ();
+	}
+
+	/** Loads a league: its teams, its matches (the ones not played can be played), its mode and the duration of its matches. */
+	public void loadLeague (File f)
+	{
+		List<String>	warnings = new ArrayList<String> ();
+
+		try
+		{
+			LeagueFile		lf = gson ().fromJson (new String (Files.readAllBytes (f.toPath ()), StandardCharsets.UTF_8), LeagueFile.class);
+			File			base = f.getAbsoluteFile ().getParentFile ();
+			List<Team>		ts = new ArrayList<Team> ();
+			Map<String, Team>	byName = new HashMap<String, Team> ();
+			List<Match>		ms = new ArrayList<Match> ();
+			Mode			md = Mode.CHAMPIONSHIP;
+
+			if (lf == null)		throw new IOException ("Empty league file");
+			try { if (lf.mode != null)		md = Mode.valueOf (lf.mode); } catch (IllegalArgumentException e) { }
+			if (lf.teams != null)
+				for (TeamFile tf : lf.teams)
+				{
+					if ((tf == null) || (tf.name == null))		continue;
+					Team	t = new Team ();
+
+					t.name		= tf.name;
+					t.color		= (tf.color != null) ? tf.color : SoccerTeam.BLUE;
+					t.source	= (tf.source != null) ? new File (tf.source) : null;
+					t.world		= tf.world;
+					t.referee	= tf.referee;
+					if (tf.robots != null)
+						for (DeployArch.Robot r : tf.robots)		if (r != null)		t.robots.add (normalise (r));
+					if (tf.staging != null)
+					{
+						File	at = new File (tf.staging);
+						if (!at.isAbsolute ())		at = new File (base, tf.staging);
+						at	= at.getAbsoluteFile ();
+						t.folder	= new SoccerTeamFolder (new File ((tf.folder != null) ? tf.folder : tf.staging), at);
+						if (!at.isDirectory ())
+							warnings.add ("The files of " + t.name + " are not in " + at.getPath () + ": its matches cannot be played.");
+						else if ((tf.stagingAbs != null) && !tf.stagingAbs.equals (at.getPath ()))
+						{
+							// the league moved: its files say where they were
+							SoccerTeamFolder.rewrite (at, tf.stagingAbs, at.getPath ());
+							rebase (t, tf.stagingAbs, at.getPath ());
+						}
+					}
+					if (byName.containsKey (t.name.toLowerCase (Locale.ROOT)))
+					{
+						warnings.add ("There are two teams called " + t.name + ": the second one is left out.");
+						continue;
+					}
+					byName.put (t.name.toLowerCase (Locale.ROOT), t);
+					ts.add (t);
+				}
+			if (lf.matches != null)
+				for (MatchFile mf : lf.matches)
+				{
+					Team	h = (mf.home != null) ? byName.get (mf.home.toLowerCase (Locale.ROOT)) : null;
+					Team	a = (mf.away != null) ? byName.get (mf.away.toLowerCase (Locale.ROOT)) : null;
+
+					if ((h == null) || (a == null))
+					{
+						warnings.add ("The match " + mf.home + " - " + mf.away + " names a team the league does not have: it is left out.");
+						continue;
+					}
+					Match	m = new Match (h, a);
+					try { m.status = Status.valueOf (mf.status); } catch (Exception e) { m.status = Status.NOT_PLAYED; }
+					if (m.status == Status.PLAYING)		m.status = Status.STOPPED;
+					m.red			= mf.red;
+					m.blue			= mf.blue;
+					m.deployment	= (mf.deployment != null) ? new File (mf.deployment) : null;
+					ms.add (m);
+				}
+			setLeague (ts, ms, md, (lf.duration > 0) ? lf.duration : tc.modules.Supervisor.DURATION, f);
+			status ("League " + f.getName () + " loaded: " + ts.size () + " teams, " + ms.size () + " matches");
+		} catch (Exception e)
+		{
+			e.printStackTrace ();
+			JOptionPane.showMessageDialog (this, "The league " + f.getName () + " cannot be loaded:\n" + e, TITLE, JOptionPane.ERROR_MESSAGE);
+			return;
+		}
+		if (!warnings.isEmpty ())
+			JOptionPane.showMessageDialog (this, String.join ("\n", warnings), TITLE, JOptionPane.WARNING_MESSAGE);
+	}
+
+	/** Puts a league on the window. */
+	protected void setLeague (List<Team> ts, List<Match> ms, Mode md, int duration, File f)
+	{
+		teams.clear ();
+		for (Team t : ts)		teams.addElement (t);
+		matches		= ms;
+		mode		= md;
+		JToggleButton	b = modeButtons.get (md);
+		if (b != null)			b.setSelected (true);
+		durationSpinner.setValue (Math.max (10, Math.min (7200, duration)));
+		matchModel.fireTableDataChanged ();
+		leagueFile	= f;
+		modified	= false;
+		updateTitle ();
+	}
+
+	/** What Gson may have left null in a robot of a hand-written league. */
+	static private DeployArch.Robot normalise (DeployArch.Robot r)
+	{
+		if (r.name == null)				r.name = DeployArch.DEFAULT_ROBOT;
+		if (r.linda == null)			r.linda = new DeployArch.Linda ();
+		if (r.modules == null)			r.modules = new ArrayList<DeployArch.Module> ();
+		if (r.virtualRobot == null)		r.virtualRobot = DeployArch.newVirtualRobot ();
+		if (r.properties == null)		r.properties = new java.util.LinkedHashMap<String, String> ();
+		List<DeployArch.Module>	all = new ArrayList<DeployArch.Module> (r.modules);
+		all.add (r.virtualRobot);
+		if (r.router != null)			all.add (r.router);
+		for (DeployArch.Module m : all)
+		{
+			if (m.properties == null)	m.properties = new java.util.LinkedHashMap<String, String> ();
+			if (m.events == null)		m.events = new ArrayList<DeployArch.Event> ();
+		}
+		return r;
+	}
+
+	/** The files of a team are under another folder: every path of its robots (and its world) under the one they were in, under that one. */
+	static protected void rebase (Team t, String from, String to)
+	{
+		t.world	= SoccerTeamFolder.rebase (t.world, from, to);
+		for (DeployArch.Robot r : t.robots)
+		{
+			List<DeployArch.Module>	all = new ArrayList<DeployArch.Module> (r.modules);
+
+			if (r.router != null)			all.add (r.router);
+			if (r.virtualRobot != null)		all.add (r.virtualRobot);
+			for (DeployArch.Module m : all)
+				for (Map.Entry<String, String> e : m.properties.entrySet ())
+					e.setValue (SoccerTeamFolder.rebase (e.getValue (), from, to));
+		}
+	}
+
+	/** A file as it is seen from a folder (with / as separator), or its absolute path when it is not under it. */
+	static private String relative (File base, File f)
+	{
+		try { return base.getAbsoluteFile ().toPath ().relativize (f.getAbsoluteFile ().toPath ()).toString ().replace (File.separatorChar, '/'); }
+		catch (Exception e) { return f.getAbsolutePath (); }
+	}
 
 	/* ------------------------------------------------------------------ */
 	/* Table of matches                                                    */
@@ -817,12 +1440,13 @@ public class SoccerChampionship extends JFrame
 				List<File>	files = (List<File>) s.getTransferable ().getTransferData (DataFlavor.javaFileListFlavor);
 
 				for (File f : files)
-					if (f.getName ().toLowerCase (Locale.ROOT).endsWith ("." + DeployArch.EXTENSION))
+					if (f.isDirectory () || f.getName ().toLowerCase (Locale.ROOT).endsWith ("." + DeployArch.EXTENSION))
 					{
-						setDeployment (f);
+						final File	g = f;
+						SwingUtilities.invokeLater (() -> setDeployment (g));		// not inside the drop: it may ask which deployment
 						return true;
 					}
-				JOptionPane.showMessageDialog (SoccerChampionship.this, "Drop a deployment (*." + DeployArch.EXTENSION + ").", TITLE, JOptionPane.WARNING_MESSAGE);
+				JOptionPane.showMessageDialog (SoccerChampionship.this, "Drop a deployment (*." + DeployArch.EXTENSION + ") or the folder of a team.", TITLE, JOptionPane.WARNING_MESSAGE);
 			} catch (Exception e) { e.printStackTrace (); }
 			return false;
 		}
@@ -832,12 +1456,13 @@ public class SoccerChampionship extends JFrame
 
 	protected void status (String text)		{ statusLabel.setText (text); }
 
-	/** Ends the match being played, if any, and the application. */
+	/** Ends the match being played, if any, and the application (the league saved first, if it is to be). */
 	public void quit ()
 	{
 		if ((playing != null) && (JOptionPane.showConfirmDialog (this, "A match is being played. Stop it and quit?", TITLE,
 				JOptionPane.OK_CANCEL_OPTION, JOptionPane.QUESTION_MESSAGE) != JOptionPane.OK_OPTION))
 			return;
+		if (!confirmDiscard ())			return;
 		if (matchWindow != null)		matchWindow.end ();
 		dispose ();
 		System.exit (0);
@@ -855,7 +1480,12 @@ public class SoccerChampionship extends JFrame
 		{
 			SoccerChampionship	win = new SoccerChampionship ();
 			win.setVisible (true);
-			for (String a : args)		win.setDeployment (new File (a));		// a deployment to take teams from, as if dropped
+			// a league to load, or deployments (and folders) to take teams from, as if dropped
+			for (String a : args)
+			{
+				if (a.toLowerCase (Locale.ROOT).endsWith ("." + LEAGUE_EXT))		win.loadLeague (new File (a));
+				else															win.setDeployment (new File (a));
+			}
 		});
 	}
 }

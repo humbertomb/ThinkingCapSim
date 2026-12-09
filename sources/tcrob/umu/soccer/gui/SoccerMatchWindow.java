@@ -12,8 +12,12 @@ import javax.swing.Timer;
 import tc.ExecArch;
 import tc.runtime.thread.ThreadDesc;
 import tc.shared.linda.ItemExecution;
+import tc.shared.linda.Linda;
+import tc.shared.linda.Tuple;
 import tcapps.tcsimulator.SimulatorWindow;
 import tcrob.umu.soccer.SoccerRefereeSimul;
+import tcrob.umu.soccer.linda.ItemRoles;
+import tcrob.umu.soccer.linda.SoccerTuple;
 import tcrob.umu.soccer.linda.ItemReferee.GameStates;
 
 /**
@@ -29,8 +33,14 @@ import tcrob.umu.soccer.linda.ItemReferee.GameStates;
  * match, finished or not, and so does {@link #end}; the simulator is then
  * terminated and disposed of, without leaving the application, as the
  * simulator does when it quits.
+ *
+ * The part each robot plays (ROLES, {@link ItemRoles}), when its team plays with
+ * the soccer coordination ({@link tcrob.umu.soccer.SoccerCoordination}), is
+ * read from its local Linda space and written under its name on the 3D view
+ * ({@link SimulatorWindow#setRobotCaption}); a robot with no coordination (or a
+ * goalkeeper, which it gives no part) has nothing written.
  */
-public class SoccerMatchWindow extends SimulatorWindow
+public final class SoccerMatchWindow extends SimulatorWindow
 {
 	private static final long		serialVersionUID = 1L;
 
@@ -48,13 +58,14 @@ public class SoccerMatchWindow extends SimulatorWindow
 		void	closed (SoccerMatchWindow match);
 	}
 
-	protected Listener				listener;
+	protected transient Listener	listener;
 	protected Timer					timer;
 	protected boolean				started;				// the robots were told to run
 	protected boolean				shown;					// the 3D view was shown (closing it ends the match)
 	protected boolean				finished;				// the referee said FINISHED
 	protected boolean				ended;					// end () was done
 	protected int					lastRed = -1, lastBlue = -1;
+	protected final transient java.util.Set<ExecArch>	listened = new java.util.HashSet<ExecArch> ();	// robots whose parts are listened to
 
 	public SoccerMatchWindow (Listener listener)
 	{
@@ -132,6 +143,7 @@ public class SoccerMatchWindow extends SimulatorWindow
 			return;
 		}
 
+		listenRoles ();
 		if (!started && ready)
 		{
 			command (ItemExecution.START);
@@ -154,6 +166,32 @@ public class SoccerMatchWindow extends SimulatorWindow
 			statusBar.setStatus ("Match finished: " + red + " - " + blue);
 			if (listener != null)		listener.finished (this, red, blue);
 		}
+	}
+
+	/** The parts the robots play, listened to on the local Linda space of each one, once it has it. */
+	protected void listenRoles ()
+	{
+		if (running == null)		return;
+		for (ExecArch r : running)
+		{
+			Linda			l = r.getLocalLinda ();
+			final String	robot = r.getRobotId ();
+
+			if ((l == null) || !listened.add (r))		continue;
+			l.register (new Tuple (SoccerTuple.ROLES), t ->
+			{
+				if ((t != null) && (t.value instanceof ItemRoles))
+					setRobotCaption (robot, role (((ItemRoles) t.value).ownRole));
+			});
+		}
+	}
+
+	/** A part as it is written: Attacker, Supporter, Defender. */
+	static public String role (ItemRoles.PlayerRole r)
+	{
+		if (r == null)			return null;
+		String	n = r.name ();
+		return n.charAt (0) + n.substring (1).toLowerCase (java.util.Locale.ROOT);
 	}
 
 	public boolean isFinished ()		{ return finished; }
