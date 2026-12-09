@@ -167,6 +167,9 @@ public final class SoccerChampionship extends JFrame
 			return name + "  (" + robots.size () + " robots, " + color + " of " + deployName () + ")";
 		}
 
+		/** The deployment the robots of the team were taken from (the one of the deploy folder, for a folder). */
+		public String deployFile ()					{ return (source != null) ? source.getName () : "?"; }
+
 		/** What the team was taken from: the folder of the student, or the deployment. */
 		public String deployName ()
 		{
@@ -1571,13 +1574,13 @@ public final class SoccerChampionship extends JFrame
 	/* Table of matches                                                    */
 	/* ------------------------------------------------------------------ */
 
-	/** The teams, as the table of teams has them: name, players, colour and what they were taken from. */
+	/** The teams, as the table of teams has them: name, players, colour, what they were taken from (the folder of the student, or a deployment) and the deployment used. */
 	protected class TeamModel extends AbstractTableModel implements javax.swing.event.ListDataListener
 	{
 		private static final long		serialVersionUID = 1L;
 
-		static public final int		C_NAME = 0, C_PLAYERS = 1, C_COLOR = 2, C_DEPLOY = 3;
-		private final String[]		COLS = { "Team", "Players", "Color", "Deploy" };
+		static public final int		C_NAME = 0, C_PLAYERS = 1, C_COLOR = 2, C_DISTRIBUTION = 3, C_DEPLOY = 4;
+		private final String[]		COLS = { "Team", "Players", "Color", "Distribution", "Deploy" };
 
 		TeamModel ()										{ teams.addListDataListener (this); }
 
@@ -1595,7 +1598,8 @@ public final class SoccerChampionship extends JFrame
 			case C_NAME:		return t.name;
 			case C_PLAYERS:		return t.robots.size ();
 			case C_COLOR:		return t.color;
-			default:			return t.deployName ();
+			case C_DISTRIBUTION:	return t.deployName ();
+			default:			return t.deployFile ();
 			}
 		}
 
