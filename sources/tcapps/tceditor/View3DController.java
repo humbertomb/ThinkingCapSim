@@ -209,6 +209,17 @@ public class View3DController
 		if (view3d != null)		view3d.setRobotMarker (index, color);
 	}
 
+	/** A text written on the floor, to be read from above (see WorldView3DWindow.setFloorText); null takes it away. */
+	public void setFloorText (String key, String text, java.awt.Color color, double x, double y, double w, double h)
+	{
+		if (view3d != null)		view3d.setFloorText (key, text, color, x, y, w, h);
+	}
+
+	public void clearFloorTexts ()
+	{
+		if (view3d != null)		view3d.clearFloorTexts ();
+	}
+
 	public void clearRobots ()
 	{
 		if (view3d != null)		view3d.clearRobots ();

@@ -723,6 +723,7 @@ public class SimulatorWindow extends JFrame implements WorldCanvas.Listener, Sim
 		synchronized (objects) { objects.clear (); }
 		view3d.clearRobots ();
 		view3d.clearObjects ();
+		view3d.clearFloorTexts ();
 		view3d.setAnimatedVisible (true);
 		canvas.setKindLive (WorldItem.AOBJECT, false);
 		canvas.setOverlaySelection (-1);							// the robot that was picked is gone with the run

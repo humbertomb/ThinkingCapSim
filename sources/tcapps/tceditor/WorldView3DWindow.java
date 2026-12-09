@@ -118,6 +118,8 @@ public class WorldView3DWindow extends JFrame
 	protected java.util.List<Robot3D>	robots = new java.util.ArrayList<Robot3D> ();
 	protected java.util.List<RobotBody>	bodies = new java.util.ArrayList<RobotBody> ();	// the body of each robot (articulated, and what walks it, or rigid)
 	protected BranchGroup			objectsBranch;		// live: simulated animated objects (one TransformGroup each)
+	protected transient BranchGroup	floorTextsBranch;	// live: texts written on the floor (setFloorText)
+	protected final transient java.util.Map<String, tcapps.tceditor.visualization.FloorName>	floorTexts	= new java.util.HashMap<String, tcapps.tceditor.visualization.FloorName> ();
 	protected java.util.List<TransformGroup>	objects = new java.util.ArrayList<TransformGroup> ();
 	protected boolean				showAnimated	= true;	// draw the world's animated objects at their initial pose (off while simulating)
 	protected boolean				showStarts		= true;	// View menu: the starting positions of the robots
@@ -949,6 +951,42 @@ public class WorldView3DWindow extends JFrame
 	{
 		if ((index < 0) || (index >= robots.size ()))		return;
 		robots.get (index).setMarker ((color == null) ? null : new javax.vecmath.Color3f (color));
+	}
+
+	/**
+	 * A text written flat on the floor, to be read from above, centred on (x, y)
+	 * and as big as it fits in a box w wide (along x) and h tall (m), in a colour:
+	 * what is written on the field (the names of the teams, say). It is known by
+	 * a key, which a later text replaces; a null or empty text takes it away.
+	 */
+	public void setFloorText (String key, String text, java.awt.Color color, double x, double y, double w, double h)
+	{
+		tcapps.tceditor.visualization.FloorName	old = floorTexts.remove (key);
+
+		if (old != null)		old.detach ();
+		if ((text == null) || (text.trim ().length () == 0) || !(w > 0.0) || !(h > 0.0))		return;
+		if (floorTextsBranch == null)
+		{
+			floorTextsBranch = new BranchGroup ();
+			floorTextsBranch.setCapability (BranchGroup.ALLOW_DETACH);
+			floorTextsBranch.setCapability (BranchGroup.ALLOW_CHILDREN_EXTEND);
+			floorTextsBranch.setCapability (BranchGroup.ALLOW_CHILDREN_WRITE);
+			scene.addBranch (floorTextsBranch);
+		}
+		tcapps.tceditor.visualization.FloorName	t = new tcapps.tceditor.visualization.FloorName (text.trim (),
+				new javax.vecmath.Color3f (color), tcapps.tceditor.visualization.FloorName.SIZE);
+		t.setScale (t.fitBox (w, h));
+		t.place (x, y, 0.0);
+		floorTextsBranch.addChild (t);
+		floorTexts.put (key, t);
+	}
+
+	/** Every text written on the floor taken away. */
+	public void clearFloorTexts ()
+	{
+		if (floorTextsBranch != null)		floorTextsBranch.detach ();
+		floorTextsBranch	= null;
+		floorTexts.clear ();
 	}
 
 	public void clearRobots ()

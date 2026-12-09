@@ -78,6 +78,13 @@ public class FloorName extends BranchGroup
 		return ((across > 0.0) && (w > 0.0)) ? Math.min (1.0, SHARE * across / w) : 1.0;
 	}
 
+	/** The size of letter at which the text fills as much as it can of a box this wide and this tall (m), not more. */
+	public double fitBox (double width, double height)
+	{
+		if (!(w > 0.0) || !(h > 0.0))		return 1.0;
+		return Math.min (width / w, height / h);
+	}
+
 	/** The size of letter: how much the text as written is shrunk (1: as written). */
 	public void setScale (double scale)
 	{

@@ -111,6 +111,9 @@ import tc.shared.linda.Tuple;
  *   NET1, NET2  the zones inside the nets, where a ball is a goal (Net1Inside, Net2Inside)
  *   AREA1, AREA2  the areas of the nets, where only the keeper may be (Net1Area, Net2Area)
  *   TEAM1, TEAM2  what the teams are called (Red, Blue)
+ *   ARENA       the zone of the whole floor, up to the walls (Arena): the band of it
+ *               beyond each end of the field is where the name of the team of that
+ *               end is written in the 3D view (see nameBand)
  *   ROBOTS1, ROBOTS2  the robots of each team, by name, comma separated (by default, by the half they start in)
  *   THROWIN     how far in from the side line the throw-in line is [m] (0.5)
  *   CORNER      how far in from the end line the corner kick point is, on the throw-in line [m] (0.65)
@@ -141,6 +144,7 @@ public class SoccerRefereeSimul extends Supervisor implements Simulated
 	protected Simulator				sim;
 	protected String				ballName;
 	protected String				fieldName;
+	protected String				arenaName;
 	protected String[]				netNames	= new String[2];
 	protected String[]				areaNames	= new String[2];
 	protected String[]				teamNames	= new String[2];
@@ -257,6 +261,7 @@ public class SoccerRefereeSimul extends Supervisor implements Simulated
 
 		ballName		= cfg.get ("BALL", "ball");
 		fieldName		= cfg.get ("FIELD", "Field");
+		arenaName		= cfg.get ("ARENA", "Arena");
 		netNames[0]		= cfg.get ("NET1", "Net1Inside");
 		netNames[1]		= cfg.get ("NET2", "Net2Inside");
 		areaNames[0]	= cfg.get ("AREA1", "Net1Area");
@@ -771,6 +776,64 @@ public class SoccerRefereeSimul extends Supervisor implements Simulated
 
 		if (n == null)		return field.area.getHeight () >= field.area.getWidth ();
 		return Math.abs (n.area.getCenterY () - field.area.getCenterY ()) >= Math.abs (n.area.getCenterX () - field.area.getCenterX ());
+	}
+
+	/**
+	 * Where the name of a team (0 or 1) may be written on the floor: the band of
+	 * the arena (ARENA) beyond the end line of the half of the team, from that
+	 * line to the end of the arena, and, across, as wide as the field -- or, when
+	 * the net of the team stands in the band, the part of it on one side of the
+	 * net: the side with no object of the world on it (a banner, say), else the
+	 * wider. {centre x, centre y, width, height} (m, the width along x); null when
+	 * the world has no field or no arena, or there is no room.
+	 */
+	public double[] nameBand (int team)
+	{
+		WMZone		field = zone (fieldName), arena = zone (arenaName), net = zone (netNames[team]);
+
+		if ((field == null) || (arena == null) || ((team != 0) && (team != 1)))		return null;
+		boolean		along = alongY (field);
+		double		end = goalSide (team, field);
+		java.awt.geom.Rectangle2D	f = field.area, a = arena.area;
+
+		// along the field (u): from the end line to the end of the arena
+		double		u0 = along ? ((end > 0) ? f.getMaxY () : f.getMinY ()) : ((end > 0) ? f.getMaxX () : f.getMinX ());
+		double		u1 = along ? ((end > 0) ? a.getMaxY () : a.getMinY ()) : ((end > 0) ? a.getMaxX () : a.getMinX ());
+		if ((u1 - u0) * end <= 0.0)		return null;
+		double		ulo = Math.min (u0, u1), uhi = Math.max (u0, u1);
+
+		// across it (v): the width of the field, but for the net, when it is in the band
+		double		v0 = along ? f.getMinX () : f.getMinY (), v1 = along ? f.getMaxX () : f.getMaxY ();
+		double[][]	sides = { { v0, v1 } };
+		if (net != null)
+		{
+			java.awt.geom.Rectangle2D	n = net.area;
+			double	nu0 = along ? n.getMinY () : n.getMinX (), nu1 = along ? n.getMaxY () : n.getMaxX ();
+			double	nv0 = along ? n.getMinX () : n.getMinY (), nv1 = along ? n.getMaxX () : n.getMaxY ();
+			if ((nu1 > ulo) && (nu0 < uhi) && (nv1 > v0) && (nv0 < v1))
+				sides = new double[][] { { v0, Math.max (v0, nv0) }, { Math.min (v1, nv1), v1 } };
+		}
+		double[]	best = null;
+		boolean		bestFree = false;
+		for (double[] sd : sides)
+		{
+			if (sd[1] - sd[0] <= 0.0)		continue;
+			boolean		free = true;
+			if (world != null)
+				for (tc.shared.world.WMObject o : world.objects ())
+				{
+					double	ou = along ? o.pos.y () : o.pos.x (), ov = along ? o.pos.x () : o.pos.y ();
+					if ((ou > ulo) && (ou < uhi) && (ov > sd[0]) && (ov < sd[1]))		free = false;
+				}
+			if ((best == null) || (free && !bestFree) || ((free == bestFree) && ((sd[1] - sd[0]) > (best[1] - best[0]))))
+			{
+				best		= sd;
+				bestFree	= free;
+			}
+		}
+		if (best == null)		return null;
+		double		cu = (ulo + uhi) / 2.0, cv = (best[0] + best[1]) / 2.0, du = uhi - ulo, dv = best[1] - best[0];
+		return along ? new double[] { cv, cu, dv, du } : new double[] { cu, cv, du, dv };
 	}
 
 	/** Which end of the field (+1 or -1, along it) the net of a team is at. */
