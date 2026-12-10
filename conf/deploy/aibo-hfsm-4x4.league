@@ -2,6 +2,7 @@
   "version": 1,
   "mode": "EVALUATION",
   "duration": 180,
+  "world": "/Users/humberto/Documents/Develop/GitHub/ThinkingCapSim/conf/maps/soccer_field_aibo_2007.world",
   "teams": [
     {
       "name": "IASF NO ROLES",
@@ -602,8 +603,8 @@
     },
     {
       "name": "IASF ROLES",
-      "color": "RED",
-      "source": "/Users/humberto/Documents/Develop/GitHub/ThinkingCapSim/conf/deploy/aibo-hfsm-4x4-attacker.deploy",
+      "color": "BLUE",
+      "source": "/Users/humberto/Documents/Develop/GitHub/ThinkingCapSim/conf/deploy/aibo-hfsm-4x4-roles.deploy",
       "folder": "/Users/humberto/Documents/Develop/GitHub/ThinkingCapSim/conf",
       "staging": "aibo-hfsm-4x4.teams/IASF_ROLES",
       "stagingAbs": "/Users/humberto/Documents/Develop/GitHub/ThinkingCapSim/./conf/deploy/aibo-hfsm-4x4.teams/IASF_ROLES",
@@ -624,10 +625,544 @@
       },
       "robots": [
         {
-          "name": "RED-4",
+          "name": "BLUE-1",
           "linda": {
             "address": "localhost",
-            "port": 3003,
+            "port": 3000,
+            "instantiate": true
+          },
+          "router": {
+            "name": "Linda Router",
+            "properties": {
+              "CLASS": "tcrob.umu.soccer.SoccerLindaRouter",
+              "MODE": "shared",
+              "GMODE": "tcp",
+              "GFX": "false"
+            },
+            "events": []
+          },
+          "modules": [
+            {
+              "name": "Controller",
+              "properties": {
+                "CLASS": "tcrob.umu.soccer.SoccerHfsmController",
+                "GFX": "false",
+                "MODE": "shared",
+                "PASSIVE": "true",
+                "PRG": "/Users/humberto/Documents/Develop/GitHub/ThinkingCapSim/./conf/deploy/aibo-hfsm-4x4.teams/IASF_ROLES/hfsm/programs/hfsm/match_roles.hfsm",
+                "TYPE": "Controller",
+                "AUTO": "true",
+                "POLLED": "false",
+                "QUEUED": "false"
+              },
+              "events": [
+                {
+                  "symbol": "LPS",
+                  "itemClass": "tc.shared.linda.ItemLPS",
+                  "method": "notify_lps"
+                },
+                {
+                  "symbol": "REFEREE",
+                  "itemClass": "tcrob.umu.soccer.linda.ItemReferee",
+                  "method": "notify_referee"
+                },
+                {
+                  "symbol": "NAVIGATION",
+                  "itemClass": "tc.shared.linda.ItemNavigation",
+                  "method": "notify_navigation"
+                },
+                {
+                  "symbol": "ROLES",
+                  "itemClass": "tcrob.umu.soccer.linda.ItemRoles",
+                  "method": "notify_roles"
+                }
+              ]
+            },
+            {
+              "name": "Perception",
+              "properties": {
+                "CLASS": "tcrob.umu.indoor.IndoorPerception",
+                "MODE": "shared",
+                "PASSIVE": "true",
+                "TYPE": "Perception",
+                "GFX": "false",
+                "POLLED": "false",
+                "QUEUED": "false"
+              },
+              "events": [
+                {
+                  "symbol": "SENSORS",
+                  "itemClass": "tc.shared.linda.ItemSensors",
+                  "method": "notify_sensors"
+                }
+              ]
+            },
+            {
+              "name": "Vision",
+              "properties": {
+                "TYPE": "Perception",
+                "MODE": "shared",
+                "PASSIVE": "true",
+                "GFX": "false",
+                "CLASS": "tcrob.umu.soccer.SoccerVision",
+                "PARAMS": "/Users/humberto/Documents/Develop/GitHub/ThinkingCapSim/conf/vision/aibo-soccer-2007.chaos",
+                "POLLED": "false",
+                "QUEUED": "false"
+              },
+              "events": [
+                {
+                  "symbol": "CAMERA",
+                  "itemClass": "tc.shared.linda.ItemCamera",
+                  "method": "notify_camera"
+                },
+                {
+                  "symbol": "BEH_NEEDS",
+                  "itemClass": "tc.shared.linda.ItemBehNeeds",
+                  "method": "notify_beh_neeeds"
+                }
+              ]
+            },
+            {
+              "name": "Navigation",
+              "properties": {
+                "TYPE": "Navigation",
+                "MODE": "shared",
+                "PASSIVE": "true",
+                "GFX": "false",
+                "CLASS": "tcrob.umu.soccer.SoccerLocalization",
+                "POLLED": "false",
+                "QUEUED": "false"
+              },
+              "events": [
+                {
+                  "symbol": "LPS",
+                  "itemClass": "tc.shared.linda.ItemLPS",
+                  "method": "notify_lps"
+                }
+              ]
+            },
+            {
+              "name": "Coordination",
+              "properties": {
+                "CLASS": "tcrob.umu.soccer.SoccerCoordination",
+                "EXTIME": "1000",
+                "GFX": "false",
+                "MODE": "shared",
+                "PASSIVE": "false",
+                "POLLED": "true",
+                "QUEUED": "false",
+                "TYPE": "Planner"
+              },
+              "events": [
+                {
+                  "symbol": "LPS",
+                  "itemClass": "tc.shared.linda.ItemLPS",
+                  "method": "notify_lps"
+                },
+                {
+                  "symbol": "NAVIGATION",
+                  "itemClass": "tc.shared.linda.ItemNavigation",
+                  "method": "notify_navigation"
+                },
+                {
+                  "symbol": "COORDINATION",
+                  "itemClass": "tcrob.umu.soccer.linda.ItemCoordination",
+                  "method": "notify_coordination"
+                },
+                {
+                  "symbol": "REFEREE",
+                  "itemClass": "tcrob.umu.soccer.linda.ItemReferee",
+                  "method": "notify_referee"
+                }
+              ]
+            }
+          ],
+          "virtualRobot": {
+            "name": "Virtual Robot",
+            "properties": {
+              "DESC": "./conf/robots/aibo-blue.robot",
+              "EXTIME": "75",
+              "GFX": "false",
+              "MODE": "shared",
+              "PASSIVE": "false"
+            },
+            "events": [
+              {
+                "symbol": "MOTION",
+                "itemClass": "tc.shared.linda.ItemMotion",
+                "method": "notify_motion"
+              },
+              {
+                "symbol": "CAMERA_CTRL",
+                "itemClass": "tc.shared.linda.ItemCameraCtrl",
+                "method": "notify_camera_ctrl"
+              }
+            ]
+          },
+          "properties": {},
+          "start": "START_1"
+        },
+        {
+          "name": "BLUE-2",
+          "linda": {
+            "address": "localhost",
+            "port": 3001,
+            "instantiate": true
+          },
+          "router": {
+            "name": "Linda Router",
+            "properties": {
+              "CLASS": "tcrob.umu.soccer.SoccerLindaRouter",
+              "MODE": "shared",
+              "GMODE": "tcp",
+              "GFX": "false"
+            },
+            "events": []
+          },
+          "modules": [
+            {
+              "name": "Controller",
+              "properties": {
+                "CLASS": "tcrob.umu.soccer.SoccerHfsmController",
+                "GFX": "false",
+                "MODE": "shared",
+                "PASSIVE": "true",
+                "PRG": "/Users/humberto/Documents/Develop/GitHub/ThinkingCapSim/./conf/deploy/aibo-hfsm-4x4.teams/IASF_ROLES/hfsm/programs/hfsm/match_roles.hfsm",
+                "TYPE": "Controller",
+                "AUTO": "true",
+                "POLLED": "false",
+                "QUEUED": "false"
+              },
+              "events": [
+                {
+                  "symbol": "LPS",
+                  "itemClass": "tc.shared.linda.ItemLPS",
+                  "method": "notify_lps"
+                },
+                {
+                  "symbol": "REFEREE",
+                  "itemClass": "tcrob.umu.soccer.linda.ItemReferee",
+                  "method": "notify_referee"
+                },
+                {
+                  "symbol": "NAVIGATION",
+                  "itemClass": "tc.shared.linda.ItemNavigation",
+                  "method": "notify_navigation"
+                },
+                {
+                  "symbol": "ROLES",
+                  "itemClass": "tcrob.umu.soccer.linda.ItemRoles",
+                  "method": "notify_roles"
+                }
+              ]
+            },
+            {
+              "name": "Perception",
+              "properties": {
+                "CLASS": "tcrob.umu.indoor.IndoorPerception",
+                "MODE": "shared",
+                "PASSIVE": "true",
+                "TYPE": "Perception",
+                "GFX": "false",
+                "POLLED": "false",
+                "QUEUED": "false"
+              },
+              "events": [
+                {
+                  "symbol": "SENSORS",
+                  "itemClass": "tc.shared.linda.ItemSensors",
+                  "method": "notify_sensors"
+                }
+              ]
+            },
+            {
+              "name": "Vision",
+              "properties": {
+                "TYPE": "Perception",
+                "MODE": "shared",
+                "PASSIVE": "true",
+                "GFX": "false",
+                "CLASS": "tcrob.umu.soccer.SoccerVision",
+                "PARAMS": "/Users/humberto/Documents/Develop/GitHub/ThinkingCapSim/conf/vision/aibo-soccer-2007.chaos",
+                "POLLED": "false",
+                "QUEUED": "false"
+              },
+              "events": [
+                {
+                  "symbol": "CAMERA",
+                  "itemClass": "tc.shared.linda.ItemCamera",
+                  "method": "notify_camera"
+                },
+                {
+                  "symbol": "BEH_NEEDS",
+                  "itemClass": "tc.shared.linda.ItemBehNeeds",
+                  "method": "notify_beh_neeeds"
+                }
+              ]
+            },
+            {
+              "name": "Navigation",
+              "properties": {
+                "TYPE": "Navigation",
+                "MODE": "shared",
+                "PASSIVE": "true",
+                "GFX": "false",
+                "CLASS": "tcrob.umu.soccer.SoccerLocalization",
+                "POLLED": "false",
+                "QUEUED": "false"
+              },
+              "events": [
+                {
+                  "symbol": "LPS",
+                  "itemClass": "tc.shared.linda.ItemLPS",
+                  "method": "notify_lps"
+                }
+              ]
+            },
+            {
+              "name": "Coordination",
+              "properties": {
+                "CLASS": "tcrob.umu.soccer.SoccerCoordination",
+                "EXTIME": "1000",
+                "GFX": "false",
+                "MODE": "shared",
+                "PASSIVE": "false",
+                "POLLED": "true",
+                "QUEUED": "false",
+                "TYPE": "Planner"
+              },
+              "events": [
+                {
+                  "symbol": "LPS",
+                  "itemClass": "tc.shared.linda.ItemLPS",
+                  "method": "notify_lps"
+                },
+                {
+                  "symbol": "NAVIGATION",
+                  "itemClass": "tc.shared.linda.ItemNavigation",
+                  "method": "notify_navigation"
+                },
+                {
+                  "symbol": "COORDINATION",
+                  "itemClass": "tcrob.umu.soccer.linda.ItemCoordination",
+                  "method": "notify_coordination"
+                },
+                {
+                  "symbol": "REFEREE",
+                  "itemClass": "tcrob.umu.soccer.linda.ItemReferee",
+                  "method": "notify_referee"
+                }
+              ]
+            }
+          ],
+          "virtualRobot": {
+            "name": "Virtual Robot",
+            "properties": {
+              "DESC": "./conf/robots/aibo-blue.robot",
+              "EXTIME": "75",
+              "GFX": "false",
+              "MODE": "shared",
+              "PASSIVE": "false"
+            },
+            "events": [
+              {
+                "symbol": "MOTION",
+                "itemClass": "tc.shared.linda.ItemMotion",
+                "method": "notify_motion"
+              },
+              {
+                "symbol": "CAMERA_CTRL",
+                "itemClass": "tc.shared.linda.ItemCameraCtrl",
+                "method": "notify_camera_ctrl"
+              }
+            ]
+          },
+          "properties": {},
+          "start": "START_2"
+        },
+        {
+          "name": "BLUE-3",
+          "linda": {
+            "address": "localhost",
+            "port": 3002,
+            "instantiate": true
+          },
+          "router": {
+            "name": "Linda Router",
+            "properties": {
+              "CLASS": "tcrob.umu.soccer.SoccerLindaRouter",
+              "MODE": "shared",
+              "GMODE": "tcp",
+              "GFX": "false"
+            },
+            "events": []
+          },
+          "modules": [
+            {
+              "name": "Controller",
+              "properties": {
+                "CLASS": "tcrob.umu.soccer.SoccerHfsmController",
+                "GFX": "false",
+                "MODE": "shared",
+                "PASSIVE": "true",
+                "PRG": "/Users/humberto/Documents/Develop/GitHub/ThinkingCapSim/./conf/deploy/aibo-hfsm-4x4.teams/IASF_ROLES/hfsm/programs/hfsm/match_roles.hfsm",
+                "TYPE": "Controller",
+                "AUTO": "true",
+                "POLLED": "false",
+                "QUEUED": "false"
+              },
+              "events": [
+                {
+                  "symbol": "LPS",
+                  "itemClass": "tc.shared.linda.ItemLPS",
+                  "method": "notify_lps"
+                },
+                {
+                  "symbol": "REFEREE",
+                  "itemClass": "tcrob.umu.soccer.linda.ItemReferee",
+                  "method": "notify_referee"
+                },
+                {
+                  "symbol": "NAVIGATION",
+                  "itemClass": "tc.shared.linda.ItemNavigation",
+                  "method": "notify_navigation"
+                },
+                {
+                  "symbol": "ROLES",
+                  "itemClass": "tcrob.umu.soccer.linda.ItemRoles",
+                  "method": "notify_roles"
+                }
+              ]
+            },
+            {
+              "name": "Perception",
+              "properties": {
+                "CLASS": "tcrob.umu.indoor.IndoorPerception",
+                "MODE": "shared",
+                "PASSIVE": "true",
+                "TYPE": "Perception",
+                "GFX": "false",
+                "POLLED": "false",
+                "QUEUED": "false"
+              },
+              "events": [
+                {
+                  "symbol": "SENSORS",
+                  "itemClass": "tc.shared.linda.ItemSensors",
+                  "method": "notify_sensors"
+                }
+              ]
+            },
+            {
+              "name": "Vision",
+              "properties": {
+                "TYPE": "Perception",
+                "MODE": "shared",
+                "PASSIVE": "true",
+                "GFX": "false",
+                "CLASS": "tcrob.umu.soccer.SoccerVision",
+                "PARAMS": "/Users/humberto/Documents/Develop/GitHub/ThinkingCapSim/conf/vision/aibo-soccer-2007.chaos",
+                "POLLED": "false",
+                "QUEUED": "false"
+              },
+              "events": [
+                {
+                  "symbol": "CAMERA",
+                  "itemClass": "tc.shared.linda.ItemCamera",
+                  "method": "notify_camera"
+                },
+                {
+                  "symbol": "BEH_NEEDS",
+                  "itemClass": "tc.shared.linda.ItemBehNeeds",
+                  "method": "notify_beh_neeeds"
+                }
+              ]
+            },
+            {
+              "name": "Navigation",
+              "properties": {
+                "TYPE": "Navigation",
+                "MODE": "shared",
+                "PASSIVE": "true",
+                "GFX": "false",
+                "CLASS": "tcrob.umu.soccer.SoccerLocalization",
+                "POLLED": "false",
+                "QUEUED": "false"
+              },
+              "events": [
+                {
+                  "symbol": "LPS",
+                  "itemClass": "tc.shared.linda.ItemLPS",
+                  "method": "notify_lps"
+                }
+              ]
+            },
+            {
+              "name": "Coordination",
+              "properties": {
+                "CLASS": "tcrob.umu.soccer.SoccerCoordination",
+                "EXTIME": "1000",
+                "GFX": "false",
+                "MODE": "shared",
+                "PASSIVE": "false",
+                "POLLED": "true",
+                "QUEUED": "false",
+                "TYPE": "Planner"
+              },
+              "events": [
+                {
+                  "symbol": "LPS",
+                  "itemClass": "tc.shared.linda.ItemLPS",
+                  "method": "notify_lps"
+                },
+                {
+                  "symbol": "NAVIGATION",
+                  "itemClass": "tc.shared.linda.ItemNavigation",
+                  "method": "notify_navigation"
+                },
+                {
+                  "symbol": "COORDINATION",
+                  "itemClass": "tcrob.umu.soccer.linda.ItemCoordination",
+                  "method": "notify_coordination"
+                },
+                {
+                  "symbol": "REFEREE",
+                  "itemClass": "tcrob.umu.soccer.linda.ItemReferee",
+                  "method": "notify_referee"
+                }
+              ]
+            }
+          ],
+          "virtualRobot": {
+            "name": "Virtual Robot",
+            "properties": {
+              "DESC": "./conf/robots/aibo-blue.robot",
+              "EXTIME": "75",
+              "GFX": "false",
+              "MODE": "shared",
+              "PASSIVE": "false"
+            },
+            "events": [
+              {
+                "symbol": "MOTION",
+                "itemClass": "tc.shared.linda.ItemMotion",
+                "method": "notify_motion"
+              },
+              {
+                "symbol": "CAMERA_CTRL",
+                "itemClass": "tc.shared.linda.ItemCameraCtrl",
+                "method": "notify_camera_ctrl"
+              }
+            ]
+          },
+          "properties": {},
+          "start": "START_3"
+        },
+        {
+          "name": "BLUE-4",
+          "linda": {
+            "address": "localhost",
+            "port": 3004,
             "instantiate": true
           },
           "router": {
@@ -739,74 +1274,24 @@
                   "method": "notify_lps"
                 }
               ]
-            }
-          ],
-          "virtualRobot": {
-            "name": "Virtual Robot",
-            "properties": {
-              "DESC": "./conf/robots/aibo-red.robot",
-              "EXTIME": "75",
-              "GFX": "false",
-              "MODE": "shared",
-              "PASSIVE": "false"
             },
-            "events": [
-              {
-                "symbol": "MOTION",
-                "itemClass": "tc.shared.linda.ItemMotion",
-                "method": "notify_motion"
-              },
-              {
-                "symbol": "CAMERA_CTRL",
-                "itemClass": "tc.shared.linda.ItemCameraCtrl",
-                "method": "notify_camera_ctrl"
-              }
-            ]
-          },
-          "properties": {},
-          "start": "START_11"
-        },
-        {
-          "name": "RED-1",
-          "linda": {
-            "address": "localhost",
-            "port": 3005,
-            "instantiate": true
-          },
-          "router": {
-            "name": "Linda Router",
-            "properties": {
-              "CLASS": "tcrob.umu.soccer.SoccerLindaRouter",
-              "MODE": "shared",
-              "GMODE": "tcp",
-              "GFX": "false"
-            },
-            "events": []
-          },
-          "modules": [
             {
-              "name": "Controller",
+              "name": "Coordination",
               "properties": {
-                "CLASS": "tcrob.umu.soccer.SoccerHfsmController",
+                "CLASS": "tcrob.umu.soccer.SoccerCoordination",
+                "EXTIME": "1000",
                 "GFX": "false",
                 "MODE": "shared",
-                "PASSIVE": "true",
-                "PRG": "/Users/humberto/Documents/Develop/GitHub/ThinkingCapSim/./conf/deploy/aibo-hfsm-4x4.teams/IASF_ROLES/hfsm/programs/hfsm/match_attacker.hfsm",
-                "TYPE": "Controller",
-                "AUTO": "true",
-                "POLLED": "false",
-                "QUEUED": "false"
+                "PASSIVE": "false",
+                "POLLED": "true",
+                "QUEUED": "false",
+                "TYPE": "Planner"
               },
               "events": [
                 {
                   "symbol": "LPS",
                   "itemClass": "tc.shared.linda.ItemLPS",
                   "method": "notify_lps"
-                },
-                {
-                  "symbol": "REFEREE",
-                  "itemClass": "tcrob.umu.soccer.linda.ItemReferee",
-                  "method": "notify_referee"
                 },
                 {
                   "symbol": "NAVIGATION",
@@ -814,215 +1299,14 @@
                   "method": "notify_navigation"
                 },
                 {
-                  "symbol": "ROLES",
-                  "itemClass": "tcrob.umu.soccer.linda.ItemRoles",
-                  "method": "notify_roles"
-                }
-              ]
-            },
-            {
-              "name": "Perception",
-              "properties": {
-                "CLASS": "tcrob.umu.indoor.IndoorPerception",
-                "MODE": "shared",
-                "PASSIVE": "true",
-                "TYPE": "Perception",
-                "GFX": "false",
-                "POLLED": "false",
-                "QUEUED": "false"
-              },
-              "events": [
-                {
-                  "symbol": "SENSORS",
-                  "itemClass": "tc.shared.linda.ItemSensors",
-                  "method": "notify_sensors"
-                }
-              ]
-            },
-            {
-              "name": "Vision",
-              "properties": {
-                "TYPE": "Perception",
-                "MODE": "shared",
-                "PASSIVE": "true",
-                "GFX": "false",
-                "CLASS": "tcrob.umu.soccer.SoccerVision",
-                "PARAMS": "/Users/humberto/Documents/Develop/GitHub/ThinkingCapSim/conf/vision/aibo-soccer-2007.chaos",
-                "POLLED": "false",
-                "QUEUED": "false"
-              },
-              "events": [
-                {
-                  "symbol": "CAMERA",
-                  "itemClass": "tc.shared.linda.ItemCamera",
-                  "method": "notify_camera"
-                },
-                {
-                  "symbol": "BEH_NEEDS",
-                  "itemClass": "tc.shared.linda.ItemBehNeeds",
-                  "method": "notify_beh_neeeds"
-                }
-              ]
-            },
-            {
-              "name": "Navigation",
-              "properties": {
-                "TYPE": "Navigation",
-                "MODE": "shared",
-                "PASSIVE": "true",
-                "GFX": "false",
-                "CLASS": "tcrob.umu.soccer.SoccerLocalization",
-                "POLLED": "false",
-                "QUEUED": "false"
-              },
-              "events": [
-                {
-                  "symbol": "LPS",
-                  "itemClass": "tc.shared.linda.ItemLPS",
-                  "method": "notify_lps"
-                }
-              ]
-            }
-          ],
-          "virtualRobot": {
-            "name": "Virtual Robot",
-            "properties": {
-              "DESC": "./conf/robots/aibo-red.robot",
-              "EXTIME": "75",
-              "GFX": "false",
-              "MODE": "shared",
-              "PASSIVE": "false"
-            },
-            "events": [
-              {
-                "symbol": "MOTION",
-                "itemClass": "tc.shared.linda.ItemMotion",
-                "method": "notify_motion"
-              },
-              {
-                "symbol": "CAMERA_CTRL",
-                "itemClass": "tc.shared.linda.ItemCameraCtrl",
-                "method": "notify_camera_ctrl"
-              }
-            ]
-          },
-          "properties": {},
-          "start": "START_8"
-        },
-        {
-          "name": "RED-2",
-          "linda": {
-            "address": "localhost",
-            "port": 3006,
-            "instantiate": true
-          },
-          "router": {
-            "name": "Linda Router",
-            "properties": {
-              "CLASS": "tcrob.umu.soccer.SoccerLindaRouter",
-              "MODE": "shared",
-              "GMODE": "tcp",
-              "GFX": "false"
-            },
-            "events": []
-          },
-          "modules": [
-            {
-              "name": "Controller",
-              "properties": {
-                "CLASS": "tcrob.umu.soccer.SoccerHfsmController",
-                "GFX": "false",
-                "MODE": "shared",
-                "PASSIVE": "true",
-                "PRG": "/Users/humberto/Documents/Develop/GitHub/ThinkingCapSim/./conf/deploy/aibo-hfsm-4x4.teams/IASF_ROLES/hfsm/programs/hfsm/match_attacker.hfsm",
-                "TYPE": "Controller",
-                "AUTO": "true",
-                "POLLED": "false",
-                "QUEUED": "false"
-              },
-              "events": [
-                {
-                  "symbol": "LPS",
-                  "itemClass": "tc.shared.linda.ItemLPS",
-                  "method": "notify_lps"
+                  "symbol": "COORDINATION",
+                  "itemClass": "tcrob.umu.soccer.linda.ItemCoordination",
+                  "method": "notify_coordination"
                 },
                 {
                   "symbol": "REFEREE",
                   "itemClass": "tcrob.umu.soccer.linda.ItemReferee",
                   "method": "notify_referee"
-                },
-                {
-                  "symbol": "NAVIGATION",
-                  "itemClass": "tc.shared.linda.ItemNavigation",
-                  "method": "notify_navigation"
-                },
-                {
-                  "symbol": "ROLES",
-                  "itemClass": "tcrob.umu.soccer.linda.ItemRoles",
-                  "method": "notify_roles"
-                }
-              ]
-            },
-            {
-              "name": "Perception",
-              "properties": {
-                "CLASS": "tcrob.umu.indoor.IndoorPerception",
-                "MODE": "shared",
-                "PASSIVE": "true",
-                "TYPE": "Perception",
-                "GFX": "false",
-                "POLLED": "false",
-                "QUEUED": "false"
-              },
-              "events": [
-                {
-                  "symbol": "SENSORS",
-                  "itemClass": "tc.shared.linda.ItemSensors",
-                  "method": "notify_sensors"
-                }
-              ]
-            },
-            {
-              "name": "Vision",
-              "properties": {
-                "TYPE": "Perception",
-                "MODE": "shared",
-                "PASSIVE": "true",
-                "GFX": "false",
-                "CLASS": "tcrob.umu.soccer.SoccerVision",
-                "PARAMS": "/Users/humberto/Documents/Develop/GitHub/ThinkingCapSim/conf/vision/aibo-soccer-2007.chaos",
-                "POLLED": "false",
-                "QUEUED": "false"
-              },
-              "events": [
-                {
-                  "symbol": "CAMERA",
-                  "itemClass": "tc.shared.linda.ItemCamera",
-                  "method": "notify_camera"
-                },
-                {
-                  "symbol": "BEH_NEEDS",
-                  "itemClass": "tc.shared.linda.ItemBehNeeds",
-                  "method": "notify_beh_neeeds"
-                }
-              ]
-            },
-            {
-              "name": "Navigation",
-              "properties": {
-                "TYPE": "Navigation",
-                "MODE": "shared",
-                "PASSIVE": "true",
-                "GFX": "false",
-                "CLASS": "tcrob.umu.soccer.SoccerLocalization",
-                "POLLED": "false",
-                "QUEUED": "false"
-              },
-              "events": [
-                {
-                  "symbol": "LPS",
-                  "itemClass": "tc.shared.linda.ItemLPS",
-                  "method": "notify_lps"
                 }
               ]
             }
@@ -1030,7 +1314,7 @@
           "virtualRobot": {
             "name": "Virtual Robot",
             "properties": {
-              "DESC": "./conf/robots/aibo-red.robot",
+              "DESC": "./conf/robots/aibo-blue.robot",
               "EXTIME": "75",
               "GFX": "false",
               "MODE": "shared",
@@ -1050,150 +1334,7 @@
             ]
           },
           "properties": {},
-          "start": "START_9"
-        },
-        {
-          "name": "RED-3",
-          "linda": {
-            "address": "localhost",
-            "port": 3007,
-            "instantiate": true
-          },
-          "router": {
-            "name": "Linda Router",
-            "properties": {
-              "CLASS": "tcrob.umu.soccer.SoccerLindaRouter",
-              "MODE": "shared",
-              "GMODE": "tcp",
-              "GFX": "false"
-            },
-            "events": []
-          },
-          "modules": [
-            {
-              "name": "Controller",
-              "properties": {
-                "CLASS": "tcrob.umu.soccer.SoccerHfsmController",
-                "GFX": "false",
-                "MODE": "shared",
-                "PASSIVE": "true",
-                "PRG": "/Users/humberto/Documents/Develop/GitHub/ThinkingCapSim/./conf/deploy/aibo-hfsm-4x4.teams/IASF_ROLES/hfsm/programs/hfsm/match_attacker.hfsm",
-                "TYPE": "Controller",
-                "AUTO": "true",
-                "POLLED": "false",
-                "QUEUED": "false"
-              },
-              "events": [
-                {
-                  "symbol": "LPS",
-                  "itemClass": "tc.shared.linda.ItemLPS",
-                  "method": "notify_lps"
-                },
-                {
-                  "symbol": "REFEREE",
-                  "itemClass": "tcrob.umu.soccer.linda.ItemReferee",
-                  "method": "notify_referee"
-                },
-                {
-                  "symbol": "NAVIGATION",
-                  "itemClass": "tc.shared.linda.ItemNavigation",
-                  "method": "notify_navigation"
-                },
-                {
-                  "symbol": "ROLES",
-                  "itemClass": "tcrob.umu.soccer.linda.ItemRoles",
-                  "method": "notify_roles"
-                }
-              ]
-            },
-            {
-              "name": "Perception",
-              "properties": {
-                "CLASS": "tcrob.umu.indoor.IndoorPerception",
-                "MODE": "shared",
-                "PASSIVE": "true",
-                "TYPE": "Perception",
-                "GFX": "false",
-                "POLLED": "false",
-                "QUEUED": "false"
-              },
-              "events": [
-                {
-                  "symbol": "SENSORS",
-                  "itemClass": "tc.shared.linda.ItemSensors",
-                  "method": "notify_sensors"
-                }
-              ]
-            },
-            {
-              "name": "Vision",
-              "properties": {
-                "TYPE": "Perception",
-                "MODE": "shared",
-                "PASSIVE": "true",
-                "GFX": "false",
-                "CLASS": "tcrob.umu.soccer.SoccerVision",
-                "PARAMS": "/Users/humberto/Documents/Develop/GitHub/ThinkingCapSim/conf/vision/aibo-soccer-2007.chaos",
-                "POLLED": "false",
-                "QUEUED": "false"
-              },
-              "events": [
-                {
-                  "symbol": "CAMERA",
-                  "itemClass": "tc.shared.linda.ItemCamera",
-                  "method": "notify_camera"
-                },
-                {
-                  "symbol": "BEH_NEEDS",
-                  "itemClass": "tc.shared.linda.ItemBehNeeds",
-                  "method": "notify_beh_neeeds"
-                }
-              ]
-            },
-            {
-              "name": "Navigation",
-              "properties": {
-                "TYPE": "Navigation",
-                "MODE": "shared",
-                "PASSIVE": "true",
-                "GFX": "false",
-                "CLASS": "tcrob.umu.soccer.SoccerLocalization",
-                "POLLED": "false",
-                "QUEUED": "false"
-              },
-              "events": [
-                {
-                  "symbol": "LPS",
-                  "itemClass": "tc.shared.linda.ItemLPS",
-                  "method": "notify_lps"
-                }
-              ]
-            }
-          ],
-          "virtualRobot": {
-            "name": "Virtual Robot",
-            "properties": {
-              "DESC": "./conf/robots/aibo-red.robot",
-              "EXTIME": "75",
-              "GFX": "false",
-              "MODE": "shared",
-              "PASSIVE": "false"
-            },
-            "events": [
-              {
-                "symbol": "MOTION",
-                "itemClass": "tc.shared.linda.ItemMotion",
-                "method": "notify_motion"
-              },
-              {
-                "symbol": "CAMERA_CTRL",
-                "itemClass": "tc.shared.linda.ItemCameraCtrl",
-                "method": "notify_camera_ctrl"
-              }
-            ]
-          },
-          "properties": {},
-          "start": "START_10"
+          "start": "START_4"
         }
       ]
     },
@@ -4148,11 +4289,11 @@
     {
       "name": "GRUPO 6",
       "color": "BLUE",
-      "source": "/Users/humberto/ownCloud/[_HUMBERTO]/Documentos Trabajo/Cursos y Asignaturas/[7928] IA Sistemas Fisicos/Curso 2026-2027/entregas/E2 liga/GRUPO 6/deploy/aibo-hfsm-4blue.deploy",
+      "source": "/Users/humberto/ownCloud/[_HUMBERTO]/Documentos Trabajo/Cursos y Asignaturas/[7928] IA Sistemas Fisicos/Curso 2026-2027/entregas/E2 liga/GRUPO 6/deploy/aibo-hfsm-4x4.deploy",
       "folder": "/Users/humberto/ownCloud/[_HUMBERTO]/Documentos Trabajo/Cursos y Asignaturas/[7928] IA Sistemas Fisicos/Curso 2026-2027/entregas/E2 liga/GRUPO 6",
       "staging": "aibo-hfsm-4x4.teams/GRUPO_6",
       "stagingAbs": "/Users/humberto/Documents/Develop/GitHub/ThinkingCapSim/./conf/deploy/aibo-hfsm-4x4.teams/GRUPO_6",
-      "world": "./conf/maps/soccer_field_aibo_2007_2robots.world",
+      "world": "./conf/maps/soccer_field_aibo_2007.world",
       "referee": {
         "name": "Supervisor",
         "properties": {
@@ -4214,6 +4355,11 @@
                   "symbol": "NAVIGATION",
                   "itemClass": "tc.shared.linda.ItemNavigation",
                   "method": "notify_navigation"
+                },
+                {
+                  "symbol": "ROLES",
+                  "itemClass": "tcrob.umu.soccer.linda.ItemRoles",
+                  "method": "notify_roles"
                 }
               ]
             },
@@ -4279,6 +4425,41 @@
                   "method": "notify_lps"
                 }
               ]
+            },
+            {
+              "name": "Coordination",
+              "properties": {
+                "CLASS": "tcrob.umu.soccer.SoccerCoordination",
+                "EXTIME": "1000",
+                "GFX": "false",
+                "MODE": "shared",
+                "PASSIVE": "false",
+                "POLLED": "true",
+                "QUEUED": "false",
+                "TYPE": "Planner"
+              },
+              "events": [
+                {
+                  "symbol": "LPS",
+                  "itemClass": "tc.shared.linda.ItemLPS",
+                  "method": "notify_lps"
+                },
+                {
+                  "symbol": "NAVIGATION",
+                  "itemClass": "tc.shared.linda.ItemNavigation",
+                  "method": "notify_navigation"
+                },
+                {
+                  "symbol": "COORDINATION",
+                  "itemClass": "tcrob.umu.soccer.linda.ItemCoordination",
+                  "method": "notify_coordination"
+                },
+                {
+                  "symbol": "REFEREE",
+                  "itemClass": "tcrob.umu.soccer.linda.ItemReferee",
+                  "method": "notify_referee"
+                }
+              ]
             }
           ],
           "virtualRobot": {
@@ -4305,6 +4486,540 @@
           },
           "properties": {},
           "start": "START_1"
+        },
+        {
+          "name": "BLUE-2",
+          "linda": {
+            "address": "localhost",
+            "port": 3001,
+            "instantiate": true
+          },
+          "router": {
+            "name": "Linda Router",
+            "properties": {
+              "CLASS": "tcrob.umu.soccer.SoccerLindaRouter",
+              "MODE": "shared",
+              "GMODE": "tcp",
+              "GFX": "false"
+            },
+            "events": []
+          },
+          "modules": [
+            {
+              "name": "Controller",
+              "properties": {
+                "CLASS": "tcrob.umu.soccer.SoccerHfsmController",
+                "GFX": "false",
+                "MODE": "shared",
+                "PASSIVE": "true",
+                "PRG": "/Users/humberto/Documents/Develop/GitHub/ThinkingCapSim/./conf/deploy/aibo-hfsm-4x4.teams/GRUPO_6/hfsm/iasf-p2/programs/hfsm/match_attacker.hfsm",
+                "TYPE": "Controller",
+                "AUTO": "true",
+                "POLLED": "false",
+                "QUEUED": "false"
+              },
+              "events": [
+                {
+                  "symbol": "LPS",
+                  "itemClass": "tc.shared.linda.ItemLPS",
+                  "method": "notify_lps"
+                },
+                {
+                  "symbol": "REFEREE",
+                  "itemClass": "tcrob.umu.soccer.linda.ItemReferee",
+                  "method": "notify_referee"
+                },
+                {
+                  "symbol": "NAVIGATION",
+                  "itemClass": "tc.shared.linda.ItemNavigation",
+                  "method": "notify_navigation"
+                },
+                {
+                  "symbol": "ROLES",
+                  "itemClass": "tcrob.umu.soccer.linda.ItemRoles",
+                  "method": "notify_roles"
+                }
+              ]
+            },
+            {
+              "name": "Perception",
+              "properties": {
+                "CLASS": "tcrob.umu.indoor.IndoorPerception",
+                "MODE": "shared",
+                "PASSIVE": "true",
+                "TYPE": "Perception",
+                "GFX": "false",
+                "POLLED": "false",
+                "QUEUED": "false"
+              },
+              "events": [
+                {
+                  "symbol": "SENSORS",
+                  "itemClass": "tc.shared.linda.ItemSensors",
+                  "method": "notify_sensors"
+                }
+              ]
+            },
+            {
+              "name": "Vision",
+              "properties": {
+                "TYPE": "Perception",
+                "MODE": "shared",
+                "PASSIVE": "true",
+                "GFX": "false",
+                "CLASS": "tcrob.umu.soccer.SoccerVision",
+                "PARAMS": "./conf/vision/aibo-soccer-2007.chaos",
+                "POLLED": "false",
+                "QUEUED": "false"
+              },
+              "events": [
+                {
+                  "symbol": "CAMERA",
+                  "itemClass": "tc.shared.linda.ItemCamera",
+                  "method": "notify_camera"
+                },
+                {
+                  "symbol": "BEH_NEEDS",
+                  "itemClass": "tc.shared.linda.ItemBehNeeds",
+                  "method": "notify_beh_neeeds"
+                }
+              ]
+            },
+            {
+              "name": "Navigation",
+              "properties": {
+                "TYPE": "Navigation",
+                "MODE": "shared",
+                "PASSIVE": "true",
+                "GFX": "false",
+                "CLASS": "tcrob.umu.soccer.SoccerLocalization",
+                "POLLED": "false",
+                "QUEUED": "false"
+              },
+              "events": [
+                {
+                  "symbol": "LPS",
+                  "itemClass": "tc.shared.linda.ItemLPS",
+                  "method": "notify_lps"
+                }
+              ]
+            },
+            {
+              "name": "Coordination",
+              "properties": {
+                "CLASS": "tcrob.umu.soccer.SoccerCoordination",
+                "EXTIME": "1000",
+                "GFX": "false",
+                "MODE": "shared",
+                "PASSIVE": "false",
+                "POLLED": "true",
+                "QUEUED": "false",
+                "TYPE": "Planner"
+              },
+              "events": [
+                {
+                  "symbol": "LPS",
+                  "itemClass": "tc.shared.linda.ItemLPS",
+                  "method": "notify_lps"
+                },
+                {
+                  "symbol": "NAVIGATION",
+                  "itemClass": "tc.shared.linda.ItemNavigation",
+                  "method": "notify_navigation"
+                },
+                {
+                  "symbol": "COORDINATION",
+                  "itemClass": "tcrob.umu.soccer.linda.ItemCoordination",
+                  "method": "notify_coordination"
+                },
+                {
+                  "symbol": "REFEREE",
+                  "itemClass": "tcrob.umu.soccer.linda.ItemReferee",
+                  "method": "notify_referee"
+                }
+              ]
+            }
+          ],
+          "virtualRobot": {
+            "name": "Virtual Robot",
+            "properties": {
+              "DESC": "./conf/robots/aibo-blue.robot",
+              "EXTIME": "75",
+              "GFX": "false",
+              "MODE": "shared",
+              "PASSIVE": "false"
+            },
+            "events": [
+              {
+                "symbol": "MOTION",
+                "itemClass": "tc.shared.linda.ItemMotion",
+                "method": "notify_motion"
+              },
+              {
+                "symbol": "CAMERA_CTRL",
+                "itemClass": "tc.shared.linda.ItemCameraCtrl",
+                "method": "notify_camera_ctrl"
+              }
+            ]
+          },
+          "properties": {},
+          "start": "START_2"
+        },
+        {
+          "name": "BLUE-3",
+          "linda": {
+            "address": "localhost",
+            "port": 3002,
+            "instantiate": true
+          },
+          "router": {
+            "name": "Linda Router",
+            "properties": {
+              "CLASS": "tcrob.umu.soccer.SoccerLindaRouter",
+              "MODE": "shared",
+              "GMODE": "tcp",
+              "GFX": "false"
+            },
+            "events": []
+          },
+          "modules": [
+            {
+              "name": "Controller",
+              "properties": {
+                "CLASS": "tcrob.umu.soccer.SoccerHfsmController",
+                "GFX": "false",
+                "MODE": "shared",
+                "PASSIVE": "true",
+                "PRG": "/Users/humberto/Documents/Develop/GitHub/ThinkingCapSim/./conf/deploy/aibo-hfsm-4x4.teams/GRUPO_6/hfsm/iasf-p2/programs/hfsm/match_attacker.hfsm",
+                "TYPE": "Controller",
+                "AUTO": "true",
+                "POLLED": "false",
+                "QUEUED": "false"
+              },
+              "events": [
+                {
+                  "symbol": "LPS",
+                  "itemClass": "tc.shared.linda.ItemLPS",
+                  "method": "notify_lps"
+                },
+                {
+                  "symbol": "REFEREE",
+                  "itemClass": "tcrob.umu.soccer.linda.ItemReferee",
+                  "method": "notify_referee"
+                },
+                {
+                  "symbol": "NAVIGATION",
+                  "itemClass": "tc.shared.linda.ItemNavigation",
+                  "method": "notify_navigation"
+                },
+                {
+                  "symbol": "ROLES",
+                  "itemClass": "tcrob.umu.soccer.linda.ItemRoles",
+                  "method": "notify_roles"
+                }
+              ]
+            },
+            {
+              "name": "Perception",
+              "properties": {
+                "CLASS": "tcrob.umu.indoor.IndoorPerception",
+                "MODE": "shared",
+                "PASSIVE": "true",
+                "TYPE": "Perception",
+                "GFX": "false",
+                "POLLED": "false",
+                "QUEUED": "false"
+              },
+              "events": [
+                {
+                  "symbol": "SENSORS",
+                  "itemClass": "tc.shared.linda.ItemSensors",
+                  "method": "notify_sensors"
+                }
+              ]
+            },
+            {
+              "name": "Vision",
+              "properties": {
+                "TYPE": "Perception",
+                "MODE": "shared",
+                "PASSIVE": "true",
+                "GFX": "false",
+                "CLASS": "tcrob.umu.soccer.SoccerVision",
+                "PARAMS": "./conf/vision/aibo-soccer-2007.chaos",
+                "POLLED": "false",
+                "QUEUED": "false"
+              },
+              "events": [
+                {
+                  "symbol": "CAMERA",
+                  "itemClass": "tc.shared.linda.ItemCamera",
+                  "method": "notify_camera"
+                },
+                {
+                  "symbol": "BEH_NEEDS",
+                  "itemClass": "tc.shared.linda.ItemBehNeeds",
+                  "method": "notify_beh_neeeds"
+                }
+              ]
+            },
+            {
+              "name": "Navigation",
+              "properties": {
+                "TYPE": "Navigation",
+                "MODE": "shared",
+                "PASSIVE": "true",
+                "GFX": "false",
+                "CLASS": "tcrob.umu.soccer.SoccerLocalization",
+                "POLLED": "false",
+                "QUEUED": "false"
+              },
+              "events": [
+                {
+                  "symbol": "LPS",
+                  "itemClass": "tc.shared.linda.ItemLPS",
+                  "method": "notify_lps"
+                }
+              ]
+            },
+            {
+              "name": "Coordination",
+              "properties": {
+                "CLASS": "tcrob.umu.soccer.SoccerCoordination",
+                "EXTIME": "1000",
+                "GFX": "false",
+                "MODE": "shared",
+                "PASSIVE": "false",
+                "POLLED": "true",
+                "QUEUED": "false",
+                "TYPE": "Planner"
+              },
+              "events": [
+                {
+                  "symbol": "LPS",
+                  "itemClass": "tc.shared.linda.ItemLPS",
+                  "method": "notify_lps"
+                },
+                {
+                  "symbol": "NAVIGATION",
+                  "itemClass": "tc.shared.linda.ItemNavigation",
+                  "method": "notify_navigation"
+                },
+                {
+                  "symbol": "COORDINATION",
+                  "itemClass": "tcrob.umu.soccer.linda.ItemCoordination",
+                  "method": "notify_coordination"
+                },
+                {
+                  "symbol": "REFEREE",
+                  "itemClass": "tcrob.umu.soccer.linda.ItemReferee",
+                  "method": "notify_referee"
+                }
+              ]
+            }
+          ],
+          "virtualRobot": {
+            "name": "Virtual Robot",
+            "properties": {
+              "DESC": "./conf/robots/aibo-blue.robot",
+              "EXTIME": "75",
+              "GFX": "false",
+              "MODE": "shared",
+              "PASSIVE": "false"
+            },
+            "events": [
+              {
+                "symbol": "MOTION",
+                "itemClass": "tc.shared.linda.ItemMotion",
+                "method": "notify_motion"
+              },
+              {
+                "symbol": "CAMERA_CTRL",
+                "itemClass": "tc.shared.linda.ItemCameraCtrl",
+                "method": "notify_camera_ctrl"
+              }
+            ]
+          },
+          "properties": {},
+          "start": "START_3"
+        },
+        {
+          "name": "BLUE-4",
+          "linda": {
+            "address": "localhost",
+            "port": 3004,
+            "instantiate": true
+          },
+          "router": {
+            "name": "Linda Router",
+            "properties": {
+              "CLASS": "tcrob.umu.soccer.SoccerLindaRouter",
+              "MODE": "shared",
+              "GMODE": "tcp",
+              "GFX": "false"
+            },
+            "events": []
+          },
+          "modules": [
+            {
+              "name": "Controller",
+              "properties": {
+                "CLASS": "tcrob.umu.soccer.SoccerHfsmController",
+                "GFX": "false",
+                "MODE": "shared",
+                "PASSIVE": "true",
+                "PRG": "/Users/humberto/Documents/Develop/GitHub/ThinkingCapSim/./conf/deploy/aibo-hfsm-4x4.teams/GRUPO_6/hfsm/iasf-p2/programs/hfsm/match_gkeeper.hfsm",
+                "TYPE": "Controller",
+                "AUTO": "true",
+                "POLLED": "false",
+                "QUEUED": "false"
+              },
+              "events": [
+                {
+                  "symbol": "LPS",
+                  "itemClass": "tc.shared.linda.ItemLPS",
+                  "method": "notify_lps"
+                },
+                {
+                  "symbol": "REFEREE",
+                  "itemClass": "tcrob.umu.soccer.linda.ItemReferee",
+                  "method": "notify_referee"
+                },
+                {
+                  "symbol": "NAVIGATION",
+                  "itemClass": "tc.shared.linda.ItemNavigation",
+                  "method": "notify_navigation"
+                },
+                {
+                  "symbol": "ROLES",
+                  "itemClass": "tcrob.umu.soccer.linda.ItemRoles",
+                  "method": "notify_roles"
+                }
+              ]
+            },
+            {
+              "name": "Perception",
+              "properties": {
+                "CLASS": "tcrob.umu.indoor.IndoorPerception",
+                "MODE": "shared",
+                "PASSIVE": "true",
+                "TYPE": "Perception",
+                "GFX": "false",
+                "POLLED": "false",
+                "QUEUED": "false"
+              },
+              "events": [
+                {
+                  "symbol": "SENSORS",
+                  "itemClass": "tc.shared.linda.ItemSensors",
+                  "method": "notify_sensors"
+                }
+              ]
+            },
+            {
+              "name": "Vision",
+              "properties": {
+                "TYPE": "Perception",
+                "MODE": "shared",
+                "PASSIVE": "true",
+                "GFX": "false",
+                "CLASS": "tcrob.umu.soccer.SoccerVision",
+                "PARAMS": "./conf/vision/aibo-soccer-2007.chaos",
+                "POLLED": "false",
+                "QUEUED": "false"
+              },
+              "events": [
+                {
+                  "symbol": "CAMERA",
+                  "itemClass": "tc.shared.linda.ItemCamera",
+                  "method": "notify_camera"
+                },
+                {
+                  "symbol": "BEH_NEEDS",
+                  "itemClass": "tc.shared.linda.ItemBehNeeds",
+                  "method": "notify_beh_neeeds"
+                }
+              ]
+            },
+            {
+              "name": "Navigation",
+              "properties": {
+                "TYPE": "Navigation",
+                "MODE": "shared",
+                "PASSIVE": "true",
+                "GFX": "false",
+                "CLASS": "tcrob.umu.soccer.SoccerLocalization",
+                "POLLED": "false",
+                "QUEUED": "false"
+              },
+              "events": [
+                {
+                  "symbol": "LPS",
+                  "itemClass": "tc.shared.linda.ItemLPS",
+                  "method": "notify_lps"
+                }
+              ]
+            },
+            {
+              "name": "Coordination",
+              "properties": {
+                "CLASS": "iasfp2.KeeperCoordination",
+                "EXTIME": "1000",
+                "GFX": "false",
+                "MODE": "shared",
+                "PASSIVE": "false",
+                "POLLED": "true",
+                "QUEUED": "false",
+                "TYPE": "Planner"
+              },
+              "events": [
+                {
+                  "symbol": "LPS",
+                  "itemClass": "tc.shared.linda.ItemLPS",
+                  "method": "notify_lps"
+                },
+                {
+                  "symbol": "NAVIGATION",
+                  "itemClass": "tc.shared.linda.ItemNavigation",
+                  "method": "notify_navigation"
+                },
+                {
+                  "symbol": "COORDINATION",
+                  "itemClass": "tcrob.umu.soccer.linda.ItemCoordination",
+                  "method": "notify_coordination"
+                },
+                {
+                  "symbol": "REFEREE",
+                  "itemClass": "tcrob.umu.soccer.linda.ItemReferee",
+                  "method": "notify_referee"
+                }
+              ]
+            }
+          ],
+          "virtualRobot": {
+            "name": "Virtual Robot",
+            "properties": {
+              "DESC": "./conf/robots/aibo-blue.robot",
+              "EXTIME": "75",
+              "GFX": "false",
+              "MODE": "shared",
+              "PASSIVE": "false"
+            },
+            "events": [
+              {
+                "symbol": "MOTION",
+                "itemClass": "tc.shared.linda.ItemMotion",
+                "method": "notify_motion"
+              },
+              {
+                "symbol": "CAMERA_CTRL",
+                "itemClass": "tc.shared.linda.ItemCameraCtrl",
+                "method": "notify_camera_ctrl"
+              }
+            ]
+          },
+          "properties": {},
+          "start": "START_4"
         }
       ]
     },
@@ -5787,16 +6502,18 @@
     {
       "home": "IASF ROLES",
       "away": "IASF NO ROLES",
-      "status": "NOT_PLAYED",
-      "red": -1,
-      "blue": -1
+      "status": "PLAYED",
+      "red": 0,
+      "blue": 0,
+      "deployment": "./results/championship/20261210-061433/01-IASF_ROLES-vs-IASF_NO_ROLES.deploy"
     },
     {
       "home": "BETIS FC",
       "away": "IASF NO ROLES",
       "status": "NOT_PLAYED",
-      "red": -1,
-      "blue": -1
+      "red": 0,
+      "blue": 0,
+      "deployment": "./results/championship/20261210-061433/03-BETIS_FC-vs-IASF_NO_ROLES.deploy"
     },
     {
       "home": "COMEGAMBAS FC",
@@ -5829,9 +6546,10 @@
     {
       "home": "GUIKERO",
       "away": "IASF NO ROLES",
-      "status": "NOT_PLAYED",
-      "red": -1,
-      "blue": -1
+      "status": "PLAYED",
+      "red": 0,
+      "blue": 0,
+      "deployment": "./results/championship/20261210-061433/02-GUIKERO-vs-IASF_NO_ROLES.deploy"
     },
     {
       "home": "JRV",
