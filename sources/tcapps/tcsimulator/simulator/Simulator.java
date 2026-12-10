@@ -1230,7 +1230,7 @@ public class Simulator
 		// only the edges within its reach on the way: not every wall against every side of it
 		double		step = Math.hypot (to[0] - p[0], to[1] - p[1]);
 		for (Line2 e : obstacles (robotind))
-			if (closestOn (e, (p[0] + to[0]) / 2.0, (p[1] + to[1]) / 2.0)[2] <= reach + step / 2.0 + 0.01)		edges.add (e);
+			if (closestOn (e, (p[0] + to[0]) / 2.0, (p[1] + to[1]) / 2.0)[2] <= reach + step / 2.0 + 0.01 + 4.0 * JITTER)		edges.add (e);
 		if (edges.isEmpty () || (hit (o, to, edges) == null) || (hit (o, p, edges) != null))		return false;
 
 		// how far it gets: the last of the step that is free
@@ -1268,10 +1268,11 @@ public class Simulator
 		}
 
 		// a robot that was stopped short rebounds a little, a bit to one side and a bit
-		// turned, by chance: a real one does not stand dead still against what it hit,
-		// and a robot stuck on a corner gets a way out of it
+		// turned, by chance, and one that touches another robot is jostled a little by
+		// it: a real one does not stand dead still against what it hit, and two robots
+		// caught on each other (or one on a corner) get a way out
 		if (e != null)
-			at	= bounce (o, edges, e, p, at, step);
+			at	= bounce (o, edges, e, p, to, at, reach, ofRobot (e, robotind));
 
 		// where it is, and its odometry by as much (it was put there as the real robot is, by what it hit)
 		double		dx = at[0] - to[0], dy = at[1] - to[1], da = Angles.radnorm_180 (at[2] - to[2]);
@@ -1290,41 +1291,89 @@ public class Simulator
 
 	/** How much a robot rebounds from what it hits, as a share of the step it lost against it. */
 	static public final double		BOUNCE		= 0.3;
-	/** How much it may be turned by it, either way (deg). */
+	/** The most it may be turned by a contact, either way (deg). */
 	static public final double		BOUNCE_TURN	= 3.0;
+	/** The standard deviation of the random push every contact gives it, besides the rebound (m). */
+	static public final double		JITTER		= 0.004;
+	/** The standard deviation of the random turn every contact gives it (deg). */
+	static public final double		JITTER_TURN	= 1.5;
+	/** How many random pushes are tried before giving up (they get smaller every two). */
+	static public final int			JITTER_TRIES	= 8;
 
 	/**
-	 * The pose of a robot that hit something, rebounding: when it lost most of its
-	 * step (more than half), it is put back from the edge it hit, away from where
-	 * it touched, by a random part of what it lost (BOUNCE: 15 to 45 %), and
-	 * moved as much to one side or the other and turned up to BOUNCE_TURN degrees,
-	 * at random. A rebound that would put it into something else is tried without
-	 * the turn, then not at all.
+	 * How far a robot goes from one pose to another, the turn counted as the
+	 * arc its farthest point (reach away from its centre) runs (m).
 	 */
-	protected double[] bounce (Line2[] o, java.util.List<Line2> edges, Line2 e, double[] from, double[] at, double step)
+	static protected double motion (double[] a, double[] b, double reach)
 	{
-		double		lost = step - Math.hypot (at[0] - from[0], at[1] - from[1]);
-		double[]	c;
-		double		nx, ny, n, back, side, turn;
+		return Math.hypot (b[0] - a[0], b[1] - a[1]) + reach * Math.abs (Angles.radnorm_180 (b[2] - a[2]));
+	}
 
-		if ((step < 1e-6) || (lost < 0.5 * step))		return at;			// it slid on: no need
+	/** Whether an edge is one of the outline of a robot other than this one. */
+	protected boolean ofRobot (Line2 e, int robotind)
+	{
+		for (int i = 0; i < numrobots; i++)
+		{
+			Line2[]		ic = (i != robotind) ? icons[ROBOINDEX[i]] : null;
+
+			if (ic != null)
+				for (Line2 l : ic)
+					if (l == e)		return true;
+		}
+		return false;
+	}
+
+	/**
+	 * The pose of a robot that hit something, rebounding and jostled. When it lost
+	 * most of what it was to move, its turn too (more than half), it is put back
+	 * from the edge it hit, away from where it touched, by a random part of what
+	 * it lost (BOUNCE: 15 to 45 %), and moved to one side or the other by about
+	 * as much. Besides, when it was stopped like that or what it touched is
+	 * another robot (even if it slid on along it), it gets a gaussian push
+	 * (JITTER, away from the edge and to the sides) and turn (JITTER_TURN, never
+	 * beyond BOUNCE_TURN): the
+	 * small movements of a real robot that keep two of them from staying caught
+	 * on each other. A pose that would put its outline across anything is not
+	 * taken: another draw is tried, smaller every two (JITTER_TRIES in all), and
+	 * when none fits it stays where it was stopped.
+	 */
+	protected double[] bounce (Line2[] o, java.util.List<Line2> edges, Line2 e, double[] from, double[] to, double[] at, double reach, boolean robot)
+	{
+		double		want = motion (from, to, reach);
+		double		lost = Math.max (0.0, want - motion (from, at, reach));
+		boolean		stopped = (want > 1e-6) && (lost >= 0.5 * want);
+		double[]	c;
+		double		nx, ny, n;
+
+		if (!stopped && !robot)							return at;			// it slid on along a wall: no need
 
 		c	= closestOn (e, at[0], at[1]);
 		nx	= at[0] - c[0];			ny	= at[1] - c[1];
 		n	= Math.hypot (nx, ny);
 		if (n < 1e-9)									{ nx = from[0] - at[0];		ny = from[1] - at[1];	n = Math.hypot (nx, ny); }
-		if (n < 1e-9)									return at;
+		if (n < 1e-9)									{ double r = 2.0 * Math.PI * rnd.nextDouble ();		nx = Math.cos (r);	ny = Math.sin (r);	n = 1.0; }
 		nx	/= n;					ny	/= n;
 
-		back	= BOUNCE * lost * (0.5 + rnd.nextDouble ());
-		side	= BOUNCE * lost * (2.0 * rnd.nextDouble () - 1.0);
-		turn	= Math.toRadians (BOUNCE_TURN) * (2.0 * rnd.nextDouble () - 1.0);
+		for (int k = 0; k < JITTER_TRIES; k++)
+		{
+			double		scale = Math.pow (0.5, k / 2);
+			double		back = 0.0, side = 0.0, turn;
 
-		double[]	b = { at[0] + nx * back - ny * side, at[1] + ny * back + nx * side, at[2] + turn };
+			if (stopped)
+			{
+				back	= BOUNCE * lost * (0.5 + rnd.nextDouble ());
+				side	= BOUNCE * lost * 0.5 * rnd.nextGaussian ();
+			}
+			back	+= JITTER * Math.abs (rnd.nextGaussian ());
+			side	+= JITTER * rnd.nextGaussian ();
+			turn	= Math.toRadians (JITTER_TURN) * rnd.nextGaussian ();
+			turn	= Math.max (-Math.toRadians (BOUNCE_TURN), Math.min (Math.toRadians (BOUNCE_TURN), turn));
+			back	*= scale;		side	*= scale;		turn	*= scale;
 
-		if (hit (o, b, edges) == null)					return b;
-		b[2]	= at[2];
-		if (hit (o, b, edges) == null)					return b;
+			double[]	b = { at[0] + nx * back - ny * side, at[1] + ny * back + nx * side, at[2] + turn };
+
+			if (hit (o, b, edges) == null)				return b;
+		}
 		return at;
 	}
 
